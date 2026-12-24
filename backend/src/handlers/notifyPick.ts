@@ -78,7 +78,7 @@ ${tracklist.length ? `<h3>Tracklist</h3><ol>${tracklist.map((t) => `<li>${esc(t)
   const recipients = CREW_EMAILS.split(',').map((e) => e.trim()).filter(Boolean)
   await ses.send(
     new SendEmailCommand({
-      Source: FROM_EMAIL,
+      Source: `Drunken Groove Society <${FROM_EMAIL}>`,
       Destination: { ToAddresses: recipients },
       Message: {
         Subject: { Data: subject },

@@ -50,5 +50,5 @@ jobs:
               AnthropicApiKey=${{ secrets.ANTHROPIC_API_KEY }} \
               SpotifyClientId=${{ secrets.SPOTIFY_CLIENT_ID }} \
               SpotifyClientSecret=${{ secrets.SPOTIFY_CLIENT_SECRET }} \
-              FromEmail=cbgunter@gmail.com \
+              FromEmail=dgs@caseyhunter.net \
               CrewEmails=cbgunter@gmail.com,doug32674@yahoo.com,michael.ramirez.dev@gmail.com

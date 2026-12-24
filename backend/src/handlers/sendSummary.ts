@@ -25,7 +25,7 @@ export const handler = withAuth(async (event) => {
 
   await ses.send(
     new SendEmailCommand({
-      Source: FROM_EMAIL,
+      Source: `Drunken Groove Society <${FROM_EMAIL}>`,
       Destination: { ToAddresses: recipients },
       Message: {
         Subject: { Data: `DGS Meeting Notes — ${sessionMonth ?? 'Meeting'}` },
