@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../api/client'
 import type { Session } from '../../types'
-import { formatMonthLabel, getCurrentMonth } from '../../store/calendarStore'
+import { CALENDAR_START, formatMonthLabel, getCurrentMonth } from '../../store/calendarStore'
 import { describeMonth } from '../../utils/phase'
 import Cover from '../ui/Cover'
 
@@ -13,7 +13,11 @@ interface Props {
 
 // The home screen's lead: where this month stands and the one thing you do next.
 export default function ThisMonth({ roster, userName, onOpen }: Props) {
-  const month = getCurrentMonth()
+  // Before the active calendar begins, lead with its first month rather than
+  // a month that now lives on the Archive page.
+  const current = getCurrentMonth()
+  const upcoming = current < CALENDAR_START
+  const month = upcoming ? CALENDAR_START : current
   const { long } = formatMonthLabel(month)
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
@@ -36,7 +40,7 @@ export default function ThisMonth({ roster, userName, onOpen }: Props) {
       style={{ background: 'var(--accent-light)', border: '1.5px solid var(--accent)' }}
     >
       <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: 'var(--accent)' }}>
-        This month · {long}
+        {upcoming ? 'Up next' : 'This month'} · {long}
       </p>
 
       {loading ? (

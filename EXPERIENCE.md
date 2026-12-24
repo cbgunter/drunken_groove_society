@@ -28,7 +28,7 @@ Three friends (Corey, Doug, Mike), one album each per month. Used on phones whil
 
 ### Home (`CalendarView`, `ThisMonth`)
 
-- Top card **This month** shows crew progress (cover or `?` per person) and one button, derived by `describeMonth()` in `utils/phase.ts`:
+- Top card **This month** (labelled **Up next** and showing January 2027 until the active calendar begins) shows crew progress (cover or `?` per person) and one button, derived by `describeMonth()` in `utils/phase.ts`:
   - not picked → **Pick your album**
   - picked, others pending → **Start listening** ("Waiting on X")
   - everyone in → **Start listening** ("Everyone's in")
