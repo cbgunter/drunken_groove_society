@@ -122,6 +122,7 @@ Every route requires a valid Cognito ID token (`Authorization: Bearer <token>`),
 | POST | `/lookup` | Lookup (Spotify → MusicBrainz → Claude API) |
 | POST | `/summary` | GenerateSummary (Claude API, 60s timeout) |
 | POST | `/send-summary` | SendSummary (SES) |
+| POST | `/notify-pick` | NotifyPick (SES) — emails all `CrewEmails` the looked-up pick + Spotify link; called best-effort by `PickCard.handleConfirm` after the session save. Reads the entry back from DynamoDB; only the entry's `selector` may trigger it |
 
 Frontend dev proxy: Vite forwards `/api/*` → `http://localhost:3001` (stripping the `/api` prefix).
 

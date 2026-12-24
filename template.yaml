@@ -268,6 +268,32 @@ Resources:
                 - ses:SendRawEmail
               Resource: '*'
 
+  NotifyPickFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/
+      Handler: dist/handlers/notifyPick.handler
+      Environment:
+        Variables:
+          FROM_EMAIL: !Ref FromEmail
+          CREW_EMAILS: !Ref CrewEmails
+      Events:
+        Post:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /notify-pick
+            Method: POST
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref SessionsTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - ses:SendEmail
+                - ses:SendRawEmail
+              Resource: '*'
+
   # ── Billing alarm (optional) ───────────────────────────────────────────────
 
   BillingAlertTopic:

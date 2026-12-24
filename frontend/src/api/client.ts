@@ -79,6 +79,12 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  notifyPick: (payload: { sessionId: string; entryId: string }) =>
+    request<{ sent: boolean }>('/notify-pick', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
   sendSummary: (payload: { summary: string; sessionMonth: string }) =>
     request<{ sent: boolean }>('/send-summary', {
       method: 'POST',
