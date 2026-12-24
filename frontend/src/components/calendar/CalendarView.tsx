@@ -32,7 +32,7 @@ export default function CalendarView({ onSelectMonth }: Props) {
         <div>
           <h1 className="text-xl font-bold">Sessions</h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-            Rolling 12 months · One pick per person per month
+            2027 · One pick per person per month
           </p>
         </div>
       </div>
