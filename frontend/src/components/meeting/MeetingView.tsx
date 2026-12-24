@@ -261,7 +261,7 @@ export default function MeetingView({ session, identity, allNotes, onEndMeeting 
 
     lockSession(overallRatings)
 
-    updateMonthSummary(session.month, {
+    updateMonthSummary(session.id, {
       status: 'done',
       picks: session.entries.map((e) => ({ selector: e.selector, artist: e.artist, title: e.title })),
       overallRatings,

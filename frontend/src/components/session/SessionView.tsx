@@ -8,20 +8,13 @@ import { formatMonthLabel } from '../../store/calendarStore'
 import SelectionView from '../selection/SelectionView'
 import ListeningView from '../listening/ListeningView'
 import MeetingView from '../meeting/MeetingView'
+import { getPhase, getMonthStatus } from '../../utils/phase'
 
 interface Props {
   session: Session
   identity: { userId: string; userName: string }
   month: string
   onBack: () => void
-}
-
-function derivePhase(session: Session, userName: string): 'selection' | 'listening' | 'done' {
-  if (session.locked || session.phase === 'done') return 'done'
-  // Only check the current user's pick — they can start listening once their own is saved
-  const myEntry = session.entries.find((e) => e.selector === userName)
-  if (!myEntry || !myEntry.artist.trim() || !myEntry.title.trim()) return 'selection'
-  return 'listening'
 }
 
 export default function SessionView({ session, identity, month, onBack }: Props) {
@@ -43,7 +36,7 @@ export default function SessionView({ session, identity, month, onBack }: Props)
   const [allNotes, setAllNotes] = useState<UserSessionNotes[]>([])
   const [isEditingPick, setIsEditingPick] = useState(false)
 
-  const phase = derivePhase(session, identity.userName)
+  const phase = getPhase(session, identity.userName)
   const { long } = formatMonthLabel(month)
 
   async function handleSave() {
@@ -53,9 +46,8 @@ export default function SessionView({ session, identity, month, onBack }: Props)
     // since the last render (e.g., lookup completed after the component re-rendered)
     const live = useSessionStore.getState().session
     if (live) {
-      const hasAnyPick = live.entries.some((e) => e.artist.trim())
       updateMonthSummary(month, {
-        status: live.locked ? 'done' : hasAnyPick ? 'listening' : 'picking',
+        status: getMonthStatus(live),
         picks: live.entries.map((e) => ({ selector: e.selector, artist: e.artist, title: e.title })),
         overallRatings: live.overallRatings,
       })

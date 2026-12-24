@@ -103,7 +103,7 @@ export default function PickCard({ entry, onChange, onSave, isSaving }: Props) {
   const [looked, setLooked] = useState(entry.tracklist.length > 0 || entry.genre_tags.length > 0)
 
   // Lookup result held in local state until the user confirms — calling onChange()
-  // immediately would update the Zustand session, trigger derivePhase → 'listening',
+  // immediately would update the Zustand session, trigger getPhase → 'listening',
   // and switch the view to ListeningView before the user can confirm the pick.
   const [pending, setPending] = useState<Partial<Entry> | null>(
     entry.tracklist.length > 0 || entry.genre_tags.length > 0 ? entry : null,

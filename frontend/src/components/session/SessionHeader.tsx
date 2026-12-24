@@ -27,7 +27,7 @@ export default function SessionHeader({ isSaved, onSave, isSaving, locked }: Pro
   }
 
   // Format the month label
-  const [year, mon] = session.month?.split('-') ?? session.date.split('-')
+  const [year, mon] = session.id.split('-')
   const monthLabel = new Date(Number(year), Number(mon) - 1, 1).toLocaleString('default', {
     month: 'long',
     year: 'numeric',

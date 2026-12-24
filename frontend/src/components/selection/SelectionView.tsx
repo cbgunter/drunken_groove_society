@@ -12,7 +12,7 @@ interface Props {
 
 export default function SelectionView({ session, userName, onSave, isSaving }: Props) {
   const { updateEntry } = useSessionStore()
-  const { long } = formatMonthLabel(session.month)
+  const { long } = formatMonthLabel(session.id)
 
   // Show only this user's entry
   const myEntry = session.entries.find((e) => e.selector === userName)

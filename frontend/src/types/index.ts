@@ -24,8 +24,7 @@ export interface Entry {
 export type SessionPhase = 'selection' | 'listening' | 'done'
 
 export interface Session {
-  id: string        // for monthly sessions, this is the month string YYYY-MM
-  month: string     // YYYY-MM
+  id: string        // the month, YYYY-MM
   title: string
   date: string      // YYYY-MM-DD (first day of month)
   entries: Entry[]

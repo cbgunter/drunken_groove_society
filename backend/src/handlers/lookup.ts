@@ -19,6 +19,42 @@ interface ClaudeLookup {
   youtube_url?: string
 }
 
+const FORMATS = ['LP', 'EP', 'Single', 'Live', 'Compilation', 'Other']
+
+// Validates the tool-call input at the boundary instead of trusting a cast: a
+// field that's missing or the wrong type falls back to an empty value (and is
+// logged) rather than silently flowing through as undefined.
+function parseClaudeLookup(input: unknown): ClaudeLookup | null {
+  if (!input || typeof input !== 'object') return null
+  const r = input as Record<string, unknown>
+  const bad: string[] = []
+  const text = (k: string) => {
+    if (typeof r[k] === 'string') return r[k] as string
+    bad.push(k)
+    return ''
+  }
+  const list = (k: string) => {
+    if (Array.isArray(r[k])) return (r[k] as unknown[]).filter((x): x is string => typeof x === 'string')
+    bad.push(k)
+    return []
+  }
+  const year = typeof r.year === 'number' && Number.isFinite(r.year) ? Math.round(r.year) : (bad.push('year'), 0)
+  const format = typeof r.format === 'string' && FORMATS.includes(r.format) ? r.format : (bad.push('format'), 'Other')
+  const out: ClaudeLookup = {
+    about_band: text('about_band'),
+    about_album: text('about_album'),
+    genre_tags: list('genre_tags'),
+    year,
+    format,
+    fun_facts: list('fun_facts'),
+    tracklist: list('tracklist'),
+  }
+  if (typeof r.spotify_url === 'string' && r.spotify_url) out.spotify_url = r.spotify_url
+  if (typeof r.youtube_url === 'string' && r.youtube_url) out.youtube_url = r.youtube_url
+  if (bad.length) console.warn('Claude lookup returned unexpected fields:', bad.join(', '))
+  return out
+}
+
 // Claude fills the editorial gaps Spotify can't: prose about the band and
 // album, genre tags, fun facts — plus a tracklist/year/format used only as a
 // fallback when the Spotify match fails.
@@ -96,8 +132,7 @@ async function claudeLookup(artist: string, album: string): Promise<ClaudeLookup
 
     const toolUse = message.content.find((b) => b.type === 'tool_use')
     if (!toolUse || toolUse.type !== 'tool_use') return null
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return toolUse.input as any as ClaudeLookup
+    return parseClaudeLookup(toolUse.input)
   } catch (e) {
     console.error('Claude lookup failed', e)
     return null

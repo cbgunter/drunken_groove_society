@@ -6,23 +6,8 @@ Improvements identified but deferred. Ordered roughly by priority.
 
 ## Lower priority / cleanup
 
-### Lambda memory tuning for generateSummary
-`generateSummary` is currently at 256 MB. Lambda CPU allocation scales with memory. Run [AWS Lambda Power Tuning](https://github.com/alexcasalboni/aws-lambda-power-tuning) on this function — bumping to 512 or 1024 MB will likely reduce duration enough to offset the memory cost.
-
-### Tool use `as any` cast in lookup.ts
-`toolUse.input` is cast as `any` with no shape validation. If the Claude tool response structure changes, fields silently become undefined. Add a narrow type guard or Zod schema to catch this at the boundary.
-
-### putSession validation references non-existent fields
-`putSession.ts` line 19 checks `!session.title || !session.date`, but the `Session` type has no `title` or `date` fields. This validation either always passes (if the fields are undefined/falsy) or always rejects — worth auditing to confirm sessions are actually persisting to DynamoDB correctly.
-
-### notesStore.submitNotes deprecation
-`notesStore.submitNotes` is documented as deprecated in favor of `listeningStore.saveDraft`. Verify it is no longer called anywhere and remove it.
-
-### session.id / session.month redundancy
-Both `Session.id` and `Session.month` are `YYYY-MM` strings and always identical. Remove one (keep `id`, derive month where needed).
-
-### Phase detection scattered across files
-`SessionView.tsx` has a `derivePhase()` function, but phase decisions are also made in `calendarStore` seeding and `sessionStore`. Centralize into a single `getPhase(session)` utility in `types/` or `utils/`.
+### generateSummary can outlast API Gateway's 30s limit
+CloudWatch REPORT lines show `generateSummary` taking 17–50s per call (Haiku 4.5, max_tokens 1200), almost all of it waiting on the Anthropic API — memory use is ~80 MB of 256 MB, so tuning memory won't help. The HTTP API's integration timeout is 30s, so the slower calls likely return a 503/timeout to the browser while the Lambda keeps running (and the function's own 60s `Timeout` can't help). Look into why it's slow (prompt size, retries in the SDK, streaming) and/or make summary generation async (start + poll).
 
 ---
 

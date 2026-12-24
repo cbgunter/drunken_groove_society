@@ -57,14 +57,14 @@ All API calls go through `frontend/src/api/client.ts`, which exports a single `a
 
 ### Frontend state model
 
-State lives in five Zustand stores. All but `sessionStore` persist to `localStorage`:
+State lives in five Zustand stores. `calendarStore`, `listeningStore` and `authStore` persist to `localStorage`:
 
 | Store | Persistence key | What it holds |
 |---|---|---|
 | `calendarStore` | `dgs-calendar` | `roster` (3 names), `summaries` (per-month grid data) |
 | `sessionStore` | none | Active `Session` object, dirty/saving flags; fetches from API or creates blank |
 | `listeningStore` | `dgs-listening` | Notes as **passes** (one per listen): the draft for the next pass, saved passes, ratings (1–5), track reactions and picker note, keyed by `sessionId:entryId`, plus per-scalar edit stamps / dirty flags; `hydrateFromServer` merges this user's saved notes in on session open (not persisted) |
-| `notesStore` | `dgs-notes` | Peer notes fetched from API; `notesStore.submitNotes` is deprecated — use `listeningStore.saveDraft` |
+| `notesStore` | none | Everyone's saved notes for the open session, fetched from the API (5-minute cache); shared by `listeningStore.hydrateFromServer` and the meeting view |
 | `authStore` | `dgs-auth` (tokens only) | Cognito tokens + decoded claims; `userId`/`userName` are always re-derived from the ID token, never persisted directly |
 
 Session load order: DynamoDB → blank new session.
@@ -77,7 +77,7 @@ A `Session` (`frontend/src/types/index.ts`) is keyed by month (`YYYY-MM`). It ha
 
 Three admin-provisioned Cognito users (no self-service signup), one per crew member — see `scripts/bootstrap-cognito-users.mjs`. The SPA calls Cognito's `InitiateAuth`/`RespondToAuthChallenge` directly via `frontend/src/api/cognito.ts` (no Hosted UI, no redirect); `LoginView` is a normal in-app form.
 
-The Cognito `name` attribute on each user must exactly match their `DEFAULT_ROSTER` entry (`frontend/src/utils/roster.ts`) and `Entry.selector` — `App.tsx` warns if the signed-in user's name isn't in the roster, since nearly every identity comparison in the app (`derivePhase`, `isPicker`, pick-slot lookup, the picker's-rationale lookup in `MeetingView`) matches on that display name, not on `userId`. Only `userId` maps to the Cognito `sub`; `userName` keeps the identical semantics it had before auth existed.
+The Cognito `name` attribute on each user must exactly match their `DEFAULT_ROSTER` entry (`frontend/src/utils/roster.ts`) and `Entry.selector` — `App.tsx` warns if the signed-in user's name isn't in the roster, since nearly every identity comparison in the app (`getPhase` in `utils/phase.ts`, `isPicker`, pick-slot lookup, the picker's-rationale lookup in `MeetingView`) matches on that display name, not on `userId`. Only `userId` maps to the Cognito `sub`; `userName` keeps the identical semantics it had before auth existed.
 
 The HTTP API's JWT authorizer (`template.yaml`) validates the ID token on every route; handlers read the verified `sub`/`name` claims via `backend/src/lib/auth.ts`'s `withAuth`/`getCaller`. `putNotes` uses `caller.userId` as the sort key — never a client-supplied value.
 

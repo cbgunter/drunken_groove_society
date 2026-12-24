@@ -48,7 +48,7 @@ function resetLocalStoresIfUserChanged(sub: string) {
   const prev = localStorage.getItem('dgs_last_user')
   if (prev && prev !== sub) {
     localStorage.removeItem('dgs-listening')
-    localStorage.removeItem('dgs-notes')
+    localStorage.removeItem('dgs-notes') // legacy key, no longer written
     useListeningStore.setState({
       drafts: {},
       ratings: {},
@@ -61,8 +61,6 @@ function resetLocalStoresIfUserChanged(sub: string) {
       hydrationStatus: {},
     })
     useNotesStore.setState({
-      drafts: {},
-      submitted: {},
       peerNotes: [],
       peerNotesFetchedFor: null,
     })
