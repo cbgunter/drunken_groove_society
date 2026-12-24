@@ -5,10 +5,11 @@ import { useAuthStore } from './store/authStore'
 import AppShell from './components/layout/AppShell'
 import CalendarView from './components/calendar/CalendarView'
 import SessionView from './components/session/SessionView'
+import ArchiveView from './components/archive/ArchiveView'
 import RosterSetup from './components/roster/RosterSetup'
 import { HISTORIC_SESSIONS, HISTORIC_ROSTER, SEED_VERSION, SKIPPED_MONTHS } from './utils/historicSeed'
 
-type View = 'calendar' | 'month' | 'roster-setup' | 'roster-edit'
+type View = 'calendar' | 'archive' | 'month' | 'roster-setup' | 'roster-edit'
 
 export default function App() {
   const { session, isLoading, error, loadOrCreateForMonth } = useSessionStore()
@@ -21,6 +22,7 @@ export default function App() {
 
   const [view, setView] = useState<View>('calendar')
   const [activeMonth, setActiveMonth] = useState<string | null>(null)
+  const [fromArchive, setFromArchive] = useState(false)
 
   // Seed historic data — re-runs whenever SEED_VERSION is bumped
   useEffect(() => {
@@ -61,7 +63,14 @@ export default function App() {
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  function handleOpenArchive() {
+    setView('archive')
+    setActiveMonth(null)
+    window.history.pushState({}, '', window.location.pathname)
+  }
+
   function handleSelectMonth(month: string) {
+    setFromArchive(view === 'archive')
     if (!roster) {
       setView('roster-setup')
       return
@@ -75,6 +84,10 @@ export default function App() {
   }
 
   function handleBackToCalendar() {
+    if (view === 'month' && fromArchive) {
+      handleOpenArchive()
+      return
+    }
     setView('calendar')
     setActiveMonth(null)
     window.history.pushState({}, '', window.location.pathname)
@@ -100,7 +113,7 @@ export default function App() {
   const rosterMismatch = roster !== null && !roster.includes(userName)
 
   return (
-    <AppShell onHome={handleBackToCalendar} userName={userName} onSignOut={signOut}>
+    <AppShell onHome={handleBackToCalendar} userName={userName} onSignOut={signOut} onArchive={handleOpenArchive}>
       {rosterMismatch && (
         <div
           className="mb-4 rounded-lg px-3 py-2 text-sm flex items-center justify-between gap-3 flex-wrap"
@@ -122,6 +135,13 @@ export default function App() {
 
       {view === 'roster-edit' && (
         <RosterSetup onDone={() => setView('calendar')} isEdit={true} />
+      )}
+
+      {view === 'archive' && (
+        <ArchiveView
+          onSelectMonth={handleSelectMonth}
+          onBack={() => { setFromArchive(false); setView('calendar') }}
+        />
       )}
 
       {view === 'calendar' && (

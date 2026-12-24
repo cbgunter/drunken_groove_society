@@ -69,23 +69,27 @@ export const useCalendarStore = create<CalendarState>()(
   ),
 )
 
-// Rolling 12-month window: end = current+5, start = max(Dec 2025, end-11).
-// Months older than 11 months drop off automatically as time passes.
-export function getCalendarMonths(): string[] {
+// Active calendar: fixed Jan–Dec 2027. Earlier months live on the Archive page.
+export const CALENDAR_START = '2027-01'
+export const CALENDAR_END = '2027-12'
+
+function monthRange(start: string, end: string): string[] {
   const months: string[] = []
-  const projectStart = new Date(2025, 11, 1) // Dec 2025
-  const now = new Date()
-  const end = new Date(now.getFullYear(), now.getMonth() + 5, 1)
-  const rollingStart = new Date(end.getFullYear(), end.getMonth() - 11, 1)
-  const start = rollingStart < projectStart ? projectStart : rollingStart
-  const cur = new Date(start)
-  while (cur <= end) {
-    const y = cur.getFullYear()
-    const m = String(cur.getMonth() + 1).padStart(2, '0')
-    months.push(`${y}-${m}`)
-    cur.setMonth(cur.getMonth() + 1)
+  let [y, m] = start.split('-').map(Number)
+  while (`${y}-${String(m).padStart(2, '0')}` <= end) {
+    months.push(`${y}-${String(m).padStart(2, '0')}`)
+    if (++m > 12) { m = 1; y++ }
   }
   return months
+}
+
+export function getCalendarMonths(): string[] {
+  return monthRange(CALENDAR_START, CALENDAR_END)
+}
+
+// Archived months: project start (Dec 2025) through Dec 2026.
+export function getArchiveMonths(): string[] {
+  return monthRange('2025-12', '2026-12')
 }
 
 export function formatMonthLabel(month: string): { short: string; long: string } {
