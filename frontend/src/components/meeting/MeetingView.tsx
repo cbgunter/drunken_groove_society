@@ -5,7 +5,7 @@ import { useListeningStore } from '../../store/listeningStore'
 import { useCalendarStore } from '../../store/calendarStore'
 import { api } from '../../api/client'
 import { renderMarkdown } from '../../utils/markdown'
-import { resolveNoteRevision } from '../../utils/notes'
+import { normalizeEntry, passHasContent, trackNotesFor } from '../../utils/notes'
 
 interface Props {
   session: Session
@@ -56,8 +56,9 @@ function UserNoteAccordion({
   tracklist: string[]
 }) {
   const [expanded, setExpanded] = useState(true)
-  const rev = resolveNoteRevision(notes.entries[entryId])
-  const hasContent = rev && (rev.albumNotes || rev.rating || Object.values(rev.trackNotes ?? {}).some(Boolean))
+  const rev = notes.entries[entryId]
+  const passes = (rev?.passes ?? []).filter(passHasContent)
+  const hasContent = !!rev && (passes.length > 0 || (rev.rating ?? 0) > 0)
 
   return (
     <div className="border-b last:border-b-0" style={{ borderColor: 'var(--border)' }}>
@@ -78,21 +79,30 @@ function UserNoteAccordion({
             <p className="text-xs" style={{ color: 'var(--text-muted)' }}>No notes from {userName}.</p>
           ) : (
             <>
-              {rev?.albumNotes && (
-                <p className="text-sm whitespace-pre-wrap leading-relaxed" style={{ color: 'var(--text-primary)' }}>
-                  {rev.albumNotes}
-                </p>
-              )}
-              {tracklist.map((track) => {
-                const note = rev?.trackNotes?.[track]
-                if (!note) return null
-                return (
-                  <div key={track} className="text-xs">
-                    <span className="font-semibold" style={{ color: 'var(--accent)' }}>{track}: </span>
-                    <span style={{ color: 'var(--text-secondary)' }}>{note}</span>
-                  </div>
-                )
-              })}
+              {passes.map((pass, i) => (
+                <div key={pass.id} className="space-y-1">
+                  {passes.length > 1 && (
+                    <p className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
+                      Listen {i + 1}{pass.savedAt ? ` · ${new Date(pass.savedAt).toLocaleDateString()}` : ''}
+                    </p>
+                  )}
+                  {pass.albumNotes && (
+                    <p className="text-sm whitespace-pre-wrap leading-relaxed" style={{ color: 'var(--text-primary)' }}>
+                      {pass.albumNotes}
+                    </p>
+                  )}
+                  {tracklist.map((track) => {
+                    const note = pass.trackNotes?.[track]
+                    if (!note?.trim()) return null
+                    return (
+                      <div key={track} className="text-xs">
+                        <span className="font-semibold" style={{ color: 'var(--accent)' }}>{track}: </span>
+                        <span style={{ color: 'var(--text-secondary)' }}>{note}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              ))}
             </>
           )}
         </div>
@@ -114,14 +124,15 @@ function TrackByTrackView({ entry, allMerged }: { entry: Entry; allMerged: UserS
   const trackData = entry.tracklist.map((track, i) => {
     const userNotes = allMerged
       .map((u) => {
-        const rev = resolveNoteRevision(u.entries[entry.id])
+        const rev = u.entries[entry.id]
         return {
           name: u.userName || u.userId.slice(0, 6),
-          note: rev?.trackNotes?.[track],
+          // One line per listen, oldest first
+          note: trackNotesFor(rev, track).join(' / '),
           reaction: rev?.trackReactions?.[track] as TrackReaction | undefined,
         }
       })
-      .filter((x) => x.note?.trim() || x.reaction)
+      .filter((x) => x.note || x.reaction)
 
     const reactionCounts = { loved: 0, mixed: 0, meh: 0 } as Record<TrackReaction, number>
     userNotes.forEach((x) => { if (x.reaction) reactionCounts[x.reaction]++ })
@@ -202,7 +213,12 @@ export default function MeetingView({ session, identity, allNotes, onEndMeeting 
   )
   const allMerged: UserSessionNotes[] = [
     myNotes,
-    ...allNotes.filter((n) => n.userId !== identity.userId),
+    ...allNotes
+      .filter((n) => n.userId !== identity.userId)
+      .map((n) => ({
+        ...n,
+        entries: Object.fromEntries(Object.entries(n.entries ?? {}).map(([id, raw]) => [id, normalizeEntry(raw)])),
+      })),
   ]
 
   async function sendEmail(text: string) {
@@ -236,7 +252,7 @@ export default function MeetingView({ session, identity, allNotes, onEndMeeting 
     const overallRatings: Record<string, number> = {}
     for (const entry of session.entries) {
       const ratings = allMerged
-        .map((u) => resolveNoteRevision(u.entries[entry.id])?.rating ?? 0)
+        .map((u) => u.entries[entry.id]?.rating ?? 0)
         .filter((r) => r > 0)
       overallRatings[entry.id] = ratings.length
         ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10
@@ -320,13 +336,13 @@ export default function MeetingView({ session, identity, allNotes, onEndMeeting 
       {/* Per-album sections */}
       {session.entries.map((entry) => {
         const ratings = allMerged
-          .map((u) => resolveNoteRevision(u.entries[entry.id])?.rating ?? 0)
+          .map((u) => u.entries[entry.id]?.rating ?? 0)
           .filter((r) => r > 0)
         const avgRating = ratings.length ? ratings.reduce((a, b) => a + b, 0) / ratings.length : 0
 
         // Find the picker's "why I picked this" note
         const pickerUserNotes = allMerged.find((u) => u.userName === entry.selector)
-        const pickerNote = resolveNoteRevision(pickerUserNotes?.entries[entry.id])?.pickerNote
+        const pickerNote = pickerUserNotes?.entries[entry.id]?.pickerNote
 
         return (
           <div

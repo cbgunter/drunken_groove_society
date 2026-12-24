@@ -31,6 +31,7 @@ export interface Session {
   entries: Entry[]
   phase: SessionPhase
   locked: boolean   // true after meeting is ended
+  skipped?: boolean // picks were chosen but no meeting was held
   overallRatings?: Record<string, number> // entryId → avg combined rating
   createdAt: string
   updatedAt: string
@@ -38,27 +39,40 @@ export interface Session {
 
 export type TrackReaction = 'loved' | 'mixed' | 'meh'
 
-// Per-save snapshot for history
-export interface NoteRevision {
+// A superseded copy of a pass — kept server-side so no edit is ever truly lost
+export interface PassVersion {
+  updatedAt: string
   albumNotes: string
-  trackNotes: Record<string, string>     // track name → note
-  trackReactions?: Record<string, TrackReaction>  // track name → reaction
-  pickerNote?: string                    // only the selector fills this in
-  rating: number                         // 1–5, 0 = not rated
-  savedAt: string
+  trackNotes: Record<string, string>
 }
 
-export interface UserEntryNotes {
-  entryId: string
-  current: NoteRevision
-  history: NoteRevision[]             // previous saves, newest first (max 10)
+// One listen. A user's notes for an album are an ordered list of these;
+// devices merge by id, so passes added on different devices all survive.
+export interface NotePass {
+  id: string
+  savedAt: string       // first saved
+  updatedAt: string     // last edit — newer wins if the same pass is edited twice
+  albumNotes: string
+  trackNotes: Record<string, string>   // track name → note
+  history?: PassVersion[]              // superseded versions, newest first
+}
+
+// A user's notes for one album. Scalars are last-writer-wins by their own *At.
+export interface EntryNotes {
+  passes: NotePass[]                   // chronological
+  rating?: number                      // 1–5, 0/undefined = not rated
+  ratingAt?: string
+  trackReactions?: Record<string, TrackReaction>
+  trackReactionsAt?: string
+  pickerNote?: string                  // only the selector fills this in
+  pickerNoteAt?: string
 }
 
 // What gets stored in DynamoDB per user per session
 export interface UserSessionNotes {
   userId: string
   userName: string
-  entries: Record<string, UserEntryNotes>  // entryId → notes
+  entries: Record<string, EntryNotes>  // entryId → notes
   updatedAt: string
 }
 

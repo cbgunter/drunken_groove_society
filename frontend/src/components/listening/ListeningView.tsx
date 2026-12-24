@@ -4,7 +4,7 @@ import { useSessionStore } from '../../store/sessionStore'
 import { useListeningStore } from '../../store/listeningStore'
 import EntryMeta from '../entry/EntryMeta'
 import RatingPicker from './RatingPicker'
-import NoteHistory from './NoteHistory'
+import SavedPasses from './SavedPasses'
 
 interface Props {
   session: Session
@@ -254,12 +254,11 @@ export default function ListeningView({ session, identity, locked }: Props) {
   const {
     getDraft, setDraft,
     setRating, getRating,
-    getHistory, saveDraft,
+    getPasses, getDraftPassId, saveDraft,
     getTrackReactions, setTrackReaction,
     getPickerNote, setPickerNote,
     isSaving, saveError,
-    hydrationStatus, hydrationConflicts,
-    applyHydrationConflict, dismissHydrationConflict,
+    hydrationStatus,
   } = useListeningStore()
 
   const activeEntry = session.entries.find((e) => e.id === activeEntryId) ?? session.entries[0]
@@ -271,16 +270,18 @@ export default function ListeningView({ session, identity, locked }: Props) {
   const trackReactions = getTrackReactions(session.id, activeEntry.id)
   const pickerNote = getPickerNote(session.id, activeEntry.id)
   const rating = getRating(session.id, activeEntry.id)
-  const history = getHistory(session.id, activeEntry.id)
+  // A saved pass whose id is still the draft's means the user kept typing
+  // after a save — it lives in the text box, not in the saved list.
+  const draftPassId = getDraftPassId(session.id, activeEntry.id)
+  const savedPasses = getPasses(session.id, activeEntry.id).filter((p) => p.id !== draftPassId)
 
   const isPicker = activeEntry.selector === identity.userName
 
-  const conflictKey = `${session.id}:${activeEntry.id}`
-  const conflict = hydrationConflicts[conflictKey]
   const isHydrating = hydrationStatus[session.id] === 'loading'
   const hasLocalContent =
     (typeof albumNotes === 'string' && albumNotes.trim().length > 0) ||
     Object.keys(trackNotes).length > 0 ||
+    savedPasses.length > 0 ||
     rating > 0 ||
     !!pickerNote
 
@@ -351,29 +352,6 @@ export default function ListeningView({ session, identity, locked }: Props) {
           />
         </div>
 
-        {conflict && (
-          <div
-            className="text-xs px-3 py-2 rounded-lg flex items-center justify-between gap-3 flex-wrap"
-            style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fcd34d' }}
-          >
-            <span>A newer version of this note was saved on another device.</span>
-            <div className="flex gap-2 flex-shrink-0">
-              <button
-                className="btn-ghost text-xs"
-                onClick={() => dismissHydrationConflict(session.id, activeEntry.id)}
-              >
-                Keep mine
-              </button>
-              <button
-                className="btn-primary text-xs"
-                onClick={() => applyHydrationConflict(session.id, activeEntry.id)}
-              >
-                Load it
-              </button>
-            </div>
-          </div>
-        )}
-
         {isHydrating && !hasLocalContent ? (
           <div className="flex items-center justify-center py-8">
             <div
@@ -413,10 +391,12 @@ export default function ListeningView({ session, identity, locked }: Props) {
           </div>
         )}
 
-        {/* Album-level notes */}
+        <SavedPasses sessionId={session.id} entryId={activeEntry.id} passes={savedPasses} locked={locked} />
+
+        {/* Album-level notes — each Save records one listen */}
         <div>
           <label className="block text-xs font-semibold uppercase tracking-wide mb-1.5" style={{ color: 'var(--text-muted)' }}>
-            Album notes
+            {savedPasses.length > 0 ? `Notes from listen ${savedPasses.length + 1}` : 'Album notes'}
           </label>
           <textarea
             className="w-full rounded-lg px-3 py-2.5 text-sm resize-y min-h-[200px] outline-none"
@@ -451,7 +431,9 @@ export default function ListeningView({ session, identity, locked }: Props) {
         {/* Save + history */}
         {!locked && (
           <div className="flex items-center justify-between pt-1 gap-3 flex-wrap">
-            <NoteHistory history={history} />
+            <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+              Saving adds these notes as a new listen — listens from your other devices are kept too.
+            </p>
             <div className="flex items-center gap-2">
               {saveError && (
                 <span className="text-xs" style={{ color: '#b91c1c' }}>Save failed</span>
@@ -461,12 +443,11 @@ export default function ListeningView({ session, identity, locked }: Props) {
                 onClick={handleSave}
                 disabled={isSaving}
               >
-                {isSaving ? 'Saving…' : saveError ? 'Retry' : 'Save notes'}
+                {isSaving ? 'Saving…' : saveError ? 'Retry' : 'Save listen'}
               </button>
             </div>
           </div>
         )}
-        {locked && history.length > 0 && <NoteHistory history={history} />}
       </div>
     </div>
   )

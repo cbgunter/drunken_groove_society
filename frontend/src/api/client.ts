@@ -1,4 +1,4 @@
-import type { Session, SessionNotes, SummaryRequest, SummaryResponse, LookupRequest, LookupResult, TrackReaction } from '../types'
+import type { Session, SessionNotes, SummaryRequest, SummaryResponse, LookupRequest, LookupResult, TrackReaction, NotePass, EntryNotes } from '../types'
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? '/api'
 
@@ -60,9 +60,17 @@ export const api = {
   putNotes: (
     sessionId: string,
     entryId: string,
-    notes: { albumNotes: string; trackNotes: Record<string, string>; rating: number; pickerNote?: string; trackReactions?: Record<string, TrackReaction> },
+    notes: {
+      passes?: NotePass[]
+      rating?: number
+      ratingAt?: string
+      trackReactions?: Record<string, TrackReaction>
+      trackReactionsAt?: string
+      pickerNote?: string
+      pickerNoteAt?: string
+    },
   ) =>
-    request<{ ok: boolean }>(`/sessions/${sessionId}/notes`, {
+    request<{ ok: boolean; entry: EntryNotes }>(`/sessions/${sessionId}/notes`, {
       method: 'PUT',
       body: JSON.stringify({ entryId, notes }),
     }),

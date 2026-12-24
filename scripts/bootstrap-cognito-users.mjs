@@ -19,8 +19,8 @@ import {
 } from '@aws-sdk/client-cognito-identity-provider'
 import { randomBytes } from 'node:crypto'
 
-// Roster names must exactly match HISTORIC_ROSTER in
-// frontend/src/utils/historicSeed.ts and the crew's Entry.selector values —
+// Roster names must exactly match DEFAULT_ROSTER in
+// frontend/src/utils/roster.ts and the crew's Entry.selector values —
 // see the roster-drift guard in App.tsx.
 const ROSTER = ['Corey', 'Doug', 'Mike']
 

@@ -7,14 +7,13 @@ import CalendarView from './components/calendar/CalendarView'
 import SessionView from './components/session/SessionView'
 import ArchiveView from './components/archive/ArchiveView'
 import RosterSetup from './components/roster/RosterSetup'
-import { HISTORIC_SESSIONS, HISTORIC_ROSTER, SEED_VERSION, SKIPPED_MONTHS } from './utils/historicSeed'
+import { DEFAULT_ROSTER } from './utils/roster'
 
 type View = 'calendar' | 'archive' | 'month' | 'roster-setup' | 'roster-edit'
 
 export default function App() {
   const { session, isLoading, error, loadOrCreateForMonth } = useSessionStore()
-  const { roster, seedVersion, setRoster, putLocalSession, updateMonthSummary, markSeeded } =
-    useCalendarStore()
+  const { roster, setRoster } = useCalendarStore()
   // AuthGate guarantees a signed-in user by the time App ever renders.
   const userId = useAuthStore((s) => s.userId!)
   const userName = useAuthStore((s) => s.userName!)
@@ -24,25 +23,9 @@ export default function App() {
   const [activeMonth, setActiveMonth] = useState<string | null>(null)
   const [fromArchive, setFromArchive] = useState(false)
 
-  // Seed historic data — re-runs whenever SEED_VERSION is bumped
+  // First run on this device: start from the default crew
   useEffect(() => {
-    if (seedVersion >= SEED_VERSION) return
-    // Set roster from historic data if not already configured
-    if (!roster) setRoster(HISTORIC_ROSTER)
-    // Populate local session cache + calendar summaries
-    for (const session of HISTORIC_SESSIONS) {
-      putLocalSession(session)
-      updateMonthSummary(session.month, {
-        status: SKIPPED_MONTHS.has(session.month) ? 'skipped' : session.locked ? 'done' : session.phase === 'listening' ? 'listening' : 'picking',
-        picks: session.entries.map((e) => ({
-          selector: e.selector,
-          artist: e.artist,
-          title: e.title,
-        })),
-        overallRatings: session.overallRatings,
-      })
-    }
-    markSeeded(SEED_VERSION)
+    if (!roster) setRoster(DEFAULT_ROSTER)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Handle URL param on initial load (deep-link to a month)

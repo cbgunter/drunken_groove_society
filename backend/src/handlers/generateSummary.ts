@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { ok, err } from '../lib/cors'
 import { withAuth } from '../lib/auth'
+import { normalizeEntry } from '../lib/notes'
 
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY ?? ''
 
@@ -27,22 +28,10 @@ interface Session {
   entries: Entry[]
 }
 
-interface EntryNotes {
-  albumNotes?: string
-  trackNotes?: Record<string, string>
-  rating?: number
-}
-
 interface UserSessionNotes {
   userId: string
   userName: string
-  entries: Record<string, EntryNotes | { current?: EntryNotes }>
-}
-
-function resolveEntryNotes(raw: EntryNotes | { current?: EntryNotes }): EntryNotes {
-  // Handle both flat format (from DynamoDB) and nested { current: ... } format
-  if ('current' in raw && raw.current) return raw.current as EntryNotes
-  return raw as EntryNotes
+  entries: Record<string, unknown>
 }
 
 function buildPrompt(session: Session, allNotes: UserSessionNotes[]): string {
@@ -51,14 +40,18 @@ function buildPrompt(session: Session, allNotes: UserSessionNotes[]): string {
       .map((user) => {
         const raw = user.entries[entry.id]
         if (!raw) return null
-        const notes = resolveEntryNotes(raw)
+        // Accepts passes or the older flat shape; passes read oldest-first.
+        const notes = normalizeEntry(raw)
         const parts: string[] = []
         if (notes.rating) parts.push(`Rating: ${notes.rating}/5`)
-        if (notes.albumNotes?.trim()) parts.push(notes.albumNotes.trim())
-        if (notes.trackNotes) {
-          for (const [track, note] of Object.entries(notes.trackNotes)) {
-            if (note?.trim()) parts.push(`  [${track}]: ${note.trim()}`)
+        for (const pass of notes.passes) {
+          if (pass.albumNotes.trim()) parts.push(pass.albumNotes.trim())
+          for (const [track, note] of Object.entries(pass.trackNotes)) {
+            if (note.trim()) parts.push(`  [${track}]: ${note.trim()}`)
           }
+        }
+        for (const [track, reaction] of Object.entries(notes.trackReactions ?? {})) {
+          parts.push(`  [${track}] reaction: ${reaction}`)
         }
         if (!parts.length) return null
         return `${user.userName || user.userId}:\n${parts.join('\n')}`

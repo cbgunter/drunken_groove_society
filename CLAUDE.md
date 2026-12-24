@@ -61,13 +61,13 @@ State lives in five Zustand stores. All but `sessionStore` persist to `localStor
 
 | Store | Persistence key | What it holds |
 |---|---|---|
-| `calendarStore` | `dgs-calendar` | `roster` (3 names), `summaries` (per-month grid data), `localSessions` (seed/draft sessions not yet in DynamoDB), `seedVersion` |
+| `calendarStore` | `dgs-calendar` | `roster` (3 names), `summaries` (per-month grid data) |
 | `sessionStore` | none | Active `Session` object, dirty/saving flags; fetches from API or creates blank |
-| `listeningStore` | `dgs-listening` | Per-entry drafts, ratings (1–5), note history (last 10 saves) keyed by `sessionId:entryId`, and `hydrateFromServer` — pulls this user's saved notes down on session open (not persisted) |
+| `listeningStore` | `dgs-listening` | Notes as **passes** (one per listen): the draft for the next pass, saved passes, ratings (1–5), track reactions and picker note, keyed by `sessionId:entryId`, plus per-scalar edit stamps / dirty flags; `hydrateFromServer` merges this user's saved notes in on session open (not persisted) |
 | `notesStore` | `dgs-notes` | Peer notes fetched from API; `notesStore.submitNotes` is deprecated — use `listeningStore.saveDraft` |
 | `authStore` | `dgs-auth` (tokens only) | Cognito tokens + decoded claims; `userId`/`userName` are always re-derived from the ID token, never persisted directly |
 
-Session load order: local cache (`calendarStore.localSessions`) → DynamoDB → blank new session.
+Session load order: DynamoDB → blank new session.
 
 ### Session data model
 
@@ -77,7 +77,7 @@ A `Session` (`frontend/src/types/index.ts`) is keyed by month (`YYYY-MM`). It ha
 
 Three admin-provisioned Cognito users (no self-service signup), one per crew member — see `scripts/bootstrap-cognito-users.mjs`. The SPA calls Cognito's `InitiateAuth`/`RespondToAuthChallenge` directly via `frontend/src/api/cognito.ts` (no Hosted UI, no redirect); `LoginView` is a normal in-app form.
 
-The Cognito `name` attribute on each user must exactly match their `HISTORIC_ROSTER` entry (`frontend/src/utils/historicSeed.ts`) and `Entry.selector` — `App.tsx` warns if the signed-in user's name isn't in the roster, since nearly every identity comparison in the app (`derivePhase`, `isPicker`, pick-slot lookup, the picker's-rationale lookup in `MeetingView`) matches on that display name, not on `userId`. Only `userId` maps to the Cognito `sub`; `userName` keeps the identical semantics it had before auth existed.
+The Cognito `name` attribute on each user must exactly match their `DEFAULT_ROSTER` entry (`frontend/src/utils/roster.ts`) and `Entry.selector` — `App.tsx` warns if the signed-in user's name isn't in the roster, since nearly every identity comparison in the app (`derivePhase`, `isPicker`, pick-slot lookup, the picker's-rationale lookup in `MeetingView`) matches on that display name, not on `userId`. Only `userId` maps to the Cognito `sub`; `userName` keeps the identical semantics it had before auth existed.
 
 The HTTP API's JWT authorizer (`template.yaml`) validates the ID token on every route; handlers read the verified `sub`/`name` claims via `backend/src/lib/auth.ts`'s `withAuth`/`getCaller`. `putNotes` uses `caller.userId` as the sort key — never a client-supplied value.
 
@@ -107,7 +107,7 @@ All handlers are in `backend/src/handlers/`. Each exports a `handler` function f
 | User notes | `SESSION#<month>` | `NOTES#<userId>` (Cognito `sub`) |
 | Archived legacy notes | `SESSION#<month>` | `ARCHIVED_NOTES#<oldNanoid>` — pre-auth per-device notes, invisible to `getNotes`'s `begins_with(SK, 'NOTES#')` query |
 
-Sessions and their notes share the same PK (`SESSION#<month>`), so all data for a month lives in one partition. Sessions and notes both carry a **5-year** TTL (not 90 days). `entries` is stored as a JSON string inside the session item; user notes store an `entries` map keyed by `entryId`.
+Sessions and their notes share the same PK (`SESSION#<month>`), so all data for a month lives in one partition. Sessions and notes both carry a **5-year** TTL (not 90 days). `entries` is stored as a JSON string inside the session item; user notes store an `entries` map keyed by `entryId`, each `{ passes: [{id, savedAt, updatedAt, albumNotes, trackNotes, history?}], rating/ratingAt, trackReactions/trackReactionsAt, pickerNote/pickerNoteAt }` (`backend/src/lib/notes.ts`). `putNotes` merges: passes union by `id` (same id → newer `updatedAt` wins, the other is kept in that pass's `history`), each scalar is last-writer-wins by its own `...At`, and the write is guarded by a `version` counter (re-merge + retry on conflict). Old flat `{albumNotes, trackNotes}` items are lifted to a single `legacy` pass on read.
 
 ### API routes
 
@@ -131,4 +131,4 @@ Frontend dev proxy: Vite forwards `/api/*` → `http://localhost:3001` (strippin
 - `template.yaml` — SAM template; `AWS::Serverless::HttpApi` generates `ApiprodStage`; `AWS::Cognito::UserPool` + `UserPoolClient` back the JWT authorizer (`DeletionProtection: ACTIVE`, `Retain` — deleting the pool orphans every migrated notes record)
 - CloudFront → S3 (private bucket via OAC); custom error pages return `index.html` for SPA routing
 - `?month=YYYY-MM` URL param deep-links to a specific month
-- Historic session data is seeded client-side via `frontend/src/utils/historicSeed.ts`; `SEED_VERSION` is bumped whenever the seed data changes to re-run the seed effect
+- Past sessions (Dec 2025 – May 2026) live in DynamoDB like any other; they were migrated out of a client-side seed. A session with `skipped: true` had picks but no meeting (shown as such in the Archive)

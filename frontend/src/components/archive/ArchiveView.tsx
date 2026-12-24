@@ -9,7 +9,7 @@ interface Props {
 }
 
 export default function ArchiveView({ onSelectMonth, onBack }: Props) {
-  const { summaries, localSessions } = useCalendarStore()
+  const { summaries } = useCalendarStore()
   // Sessions saved to the server — covers months never opened on this device.
   const [remote, setRemote] = useState<Record<string, Session>>({})
   const [loading, setLoading] = useState(true)
@@ -30,7 +30,7 @@ export default function ArchiveView({ onSelectMonth, onBack }: Props) {
     return () => { cancelled = true }
   }, [])
 
-  const sessionFor = (m: string): Session | undefined => remote[m] ?? localSessions[m]
+  const sessionFor = (m: string): Session | undefined => remote[m]
   const picksFor = (m: string) =>
     remote[m]?.entries.map((e) => ({ selector: e.selector, artist: e.artist, title: e.title })) ??
     summaries[m]?.picks ?? []
@@ -86,7 +86,7 @@ export default function ArchiveView({ onSelectMonth, onBack }: Props) {
                   >
                     {formatMonthLabel(month).long}
                   </a>
-                  {summary?.status === 'skipped' && (
+                  {(remote[month]?.skipped || summary?.status === 'skipped') && (
                     <span className="ml-2 text-xs font-normal" style={{ color: 'var(--text-muted)' }}>
                       (no meeting held)
                     </span>

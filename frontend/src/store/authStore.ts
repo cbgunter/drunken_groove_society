@@ -54,9 +54,11 @@ function resetLocalStoresIfUserChanged(sub: string) {
       ratings: {},
       reactions: {},
       pickerNotes: {},
-      histories: {},
+      draftPassIds: {},
+      passes: {},
+      stamps: {},
+      dirty: {},
       hydrationStatus: {},
-      hydrationConflicts: {},
     })
     useNotesStore.setState({
       drafts: {},

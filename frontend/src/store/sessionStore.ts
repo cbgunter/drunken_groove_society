@@ -136,21 +136,9 @@ export const useSessionStore = create<SessionState>((set, get) => ({
   loadOrCreateForMonth: async (month, roster) => {
     set({ isLoading: true, error: null, session: null })
 
-    // 1. Check local cache first (seed data / unsaved drafts) — no API call needed
     const cal = useCalendarStore.getState()
-    const local = cal.getLocalSession(month)
-    if (local) {
-      const normalized = normalizeSession(local)
-      set({
-        session: normalized,
-        activeEntryId: normalized.entries[0]?.id ?? null,
-        isLoading: false,
-        isDirty: false,
-      })
-      return
-    }
 
-    // 2. Try to load from DynamoDB
+    // 1. Try to load from DynamoDB
     try {
       const session = normalizeSession(await api.getSession(month))
       set({
@@ -161,12 +149,12 @@ export const useSessionStore = create<SessionState>((set, get) => ({
       })
       // Sync calendar summary so the grid reflects picks loaded from remote
       cal.updateMonthSummary(month, {
-        status: session.locked ? 'done' : session.phase === 'listening' ? 'listening' : 'picking',
+        status: session.skipped ? 'skipped' : session.locked ? 'done' : session.phase === 'listening' ? 'listening' : 'picking',
         picks: session.entries.map((e) => ({ selector: e.selector, artist: e.artist, title: e.title })),
         overallRatings: session.overallRatings,
       })
     } catch {
-      // 3. Not in DynamoDB yet — start a blank local session
+      // 2. Not in DynamoDB yet — start a blank local session
       const session = blankSessionForMonth(month, roster)
       set({
         session,
@@ -183,8 +171,6 @@ export const useSessionStore = create<SessionState>((set, get) => ({
     set({ isSaving: true, error: null })
     try {
       await api.putSession(session)
-      // Promote from local cache to DynamoDB — no longer need local copy
-      useCalendarStore.getState().removeLocalSession(session.month)
       set({ isSaving: false, isDirty: false })
       return session.id
     } catch (err) {

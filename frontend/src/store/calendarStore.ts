@@ -1,6 +1,5 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { Session } from '../types'
 
 export type SessionStatus = 'empty' | 'picking' | 'listening' | 'done' | 'skipped'
 
@@ -19,16 +18,10 @@ export interface MonthSummary {
 export interface CalendarState {
   roster: [string, string, string] | null
   summaries: Record<string, MonthSummary>   // keyed by YYYY-MM
-  localSessions: Record<string, Session>    // seed/draft sessions not yet in DynamoDB
-  seedVersion: number                        // bumped when seed data changes
 
   setRoster: (members: [string, string, string]) => void
   updateMonthSummary: (month: string, summary: MonthSummary) => void
   getMonthSummary: (month: string) => MonthSummary
-  putLocalSession: (session: Session) => void
-  getLocalSession: (month: string) => Session | null
-  removeLocalSession: (month: string) => void
-  markSeeded: (version: number) => void
 }
 
 const EMPTY_SUMMARY: MonthSummary = { status: 'empty', picks: [] }
@@ -38,8 +31,6 @@ export const useCalendarStore = create<CalendarState>()(
     (set, get) => ({
       roster: null,
       summaries: {},
-      localSessions: {},
-      seedVersion: 0,
 
       setRoster: (members) => set({ roster: members }),
 
@@ -48,24 +39,17 @@ export const useCalendarStore = create<CalendarState>()(
 
       getMonthSummary: (month) => get().summaries[month] ?? EMPTY_SUMMARY,
 
-      putLocalSession: (session) =>
-        set((s) => ({
-          localSessions: { ...s.localSessions, [session.month]: session },
-        })),
-
-      getLocalSession: (month) => get().localSessions[month] ?? null,
-
-      // Once a session is saved to DynamoDB, remove it from local cache
-      removeLocalSession: (month) =>
-        set((s) => {
-          const next = { ...s.localSessions }
-          delete next[month]
-          return { localSessions: next }
-        }),
-
-      markSeeded: (version) => set({ seedVersion: version }),
     }),
-    { name: 'dgs-calendar' },
+    {
+      name: 'dgs-calendar',
+      version: 1,
+      // v0 also held seeded sessions (`localSessions`) that shadowed the
+      // server copy of a month; sessions now always load from DynamoDB.
+      migrate: (persisted) => {
+        const { localSessions: _l, seedVersion: _s, ...rest } = (persisted ?? {}) as Record<string, unknown>
+        return rest as unknown as CalendarState
+      },
+    },
   ),
 )
 
