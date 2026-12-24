@@ -184,7 +184,10 @@ export const handler = withAuth(async (event) => {
     external_link = { label: 'Watch on YouTube', url: claude.youtube_url }
   }
 
+  const cover_url = spotify?.coverUrl || mb?.coverUrl || undefined
+
   return ok({
+    cover_url,
     about_band:  claude?.about_band ?? '',
     about_album: claude?.about_album ?? '',
     genre_tags:  (claude?.genre_tags ?? []).slice(0, 4),

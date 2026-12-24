@@ -8,7 +8,8 @@ import { formatMonthLabel } from '../../store/calendarStore'
 import SelectionView from '../selection/SelectionView'
 import ListeningView from '../listening/ListeningView'
 import MeetingView from '../meeting/MeetingView'
-import { getPhase, getMonthStatus } from '../../utils/phase'
+import Banner from '../ui/Banner'
+import { getPhase, getMonthStatus, toMonthPicks } from '../../utils/phase'
 
 interface Props {
   session: Session
@@ -18,7 +19,7 @@ interface Props {
 }
 
 export default function SessionView({ session, identity, month, onBack }: Props) {
-  const { saveToRemote, isSaving, error: saveError, unlockSession } = useSessionStore()
+  const { saveToRemote, isSaving, isDirty, error: saveError, unlockSession } = useSessionStore()
   const { updateMonthSummary } = useCalendarStore()
   const { fetchPeerNotes, peerFetchError, isFetchingPeers } = useNotesStore()
   const hydrateFromServer = useListeningStore((s) => s.hydrateFromServer)
@@ -31,7 +32,6 @@ export default function SessionView({ session, identity, month, onBack }: Props)
     void hydrateFromServer(session.id, identity.userId)
   }, [session.id, identity.userId, hydrateFromServer])
 
-  const [isSaved, setIsSaved] = useState(!session.locked ? false : true)
   const [meetingMode, setMeetingMode] = useState(false)
   const [allNotes, setAllNotes] = useState<UserSessionNotes[]>([])
   const [isEditingPick, setIsEditingPick] = useState(false)
@@ -41,14 +41,13 @@ export default function SessionView({ session, identity, month, onBack }: Props)
 
   async function handleSave() {
     await saveToRemote()
-    setIsSaved(true)
     // Read live store state to avoid stale closure — session may have been updated
     // since the last render (e.g., lookup completed after the component re-rendered)
     const live = useSessionStore.getState().session
     if (live) {
       updateMonthSummary(month, {
         status: getMonthStatus(live),
-        picks: live.entries.map((e) => ({ selector: e.selector, artist: e.artist, title: e.title })),
+        picks: toMonthPicks(live),
         overallRatings: live.overallRatings,
       })
     }
@@ -91,12 +90,7 @@ export default function SessionView({ session, identity, month, onBack }: Props)
             </button>
           }
         />
-        <div
-          className="rounded-lg px-3 py-2 text-sm flex items-center gap-2"
-          style={{ background: '#d1fae5', border: '1px solid #6ee7b7', color: '#065f46' }}
-        >
-          ✓ Meeting complete — session is read-only.
-        </div>
+        <Banner tone="success">✓ Meeting complete. This session is read-only.</Banner>
         <ListeningView session={session} identity={identity} locked={true} />
       </div>
     )
@@ -112,16 +106,16 @@ export default function SessionView({ session, identity, month, onBack }: Props)
           </button>
         } />
         {peerFetchError && (
-          <div className="text-xs px-3 py-2 rounded-lg flex items-center justify-between gap-3" style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fcd34d' }}>
-            <span>Could not load peer notes. Showing local notes only.</span>
-            <button
-              className="btn-ghost text-xs flex-shrink-0"
-              onClick={handleRetryNotes}
-              disabled={isFetchingPeers}
-            >
-              {isFetchingPeers ? 'Loading…' : 'Retry'}
-            </button>
-          </div>
+          <Banner
+            tone="warn"
+            action={
+              <button className="btn-ghost text-xs flex-shrink-0" onClick={handleRetryNotes} disabled={isFetchingPeers}>
+                {isFetchingPeers ? 'Loading…' : 'Retry'}
+              </button>
+            }
+          >
+            Could not load everyone's notes. Showing yours only.
+          </Banner>
         )}
         <MeetingView
           session={session}
@@ -148,11 +142,7 @@ export default function SessionView({ session, identity, month, onBack }: Props)
             ) : undefined
           }
         />
-        {saveError && (
-          <div className="text-xs px-3 py-2 rounded-lg" style={{ background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca' }}>
-            Save failed — check your connection and try again.
-          </div>
-        )}
+        {saveError && <Banner tone="danger">Save failed. Check your connection and try again.</Banner>}
         <SelectionView
           session={session}
           userName={identity.userName}
@@ -169,22 +159,24 @@ export default function SessionView({ session, identity, month, onBack }: Props)
       <BackBar onBack={onBack} label={long} extra={
         <div className="flex gap-2">
           <button className="btn-ghost text-xs" onClick={() => setIsEditingPick(true)}>
-            ✎ Edit pick
+            Edit my pick
           </button>
           <button className="btn-primary text-xs" onClick={handleStartMeeting}>
             Start meeting
           </button>
         </div>
       } />
-      {!isSaved && (
-        <div className="flex justify-end items-center gap-2">
-          {saveError && (
-            <span className="text-xs" style={{ color: '#b91c1c' }}>Save failed</span>
-          )}
-          <button className="btn-ghost text-xs" onClick={handleSave} disabled={isSaving}>
-            {isSaving ? 'Saving…' : saveError ? 'Retry' : 'Save changes'}
-          </button>
-        </div>
+      {(isDirty || saveError) && (
+        <Banner
+          tone={saveError ? 'danger' : 'warn'}
+          action={
+            <button className="btn-ghost text-xs flex-shrink-0" onClick={handleSave} disabled={isSaving}>
+              {isSaving ? 'Saving…' : saveError ? 'Retry' : 'Save pick changes'}
+            </button>
+          }
+        >
+          {saveError ? "Your pick changes didn't save." : 'You have unsaved changes to the pick.'}
+        </Banner>
       )}
       <ListeningView session={session} identity={identity} locked={false} />
     </div>
@@ -207,7 +199,7 @@ function BackBar({
         style={{ color: 'var(--text-secondary)' }}
         onClick={onBack}
       >
-        ← Calendar
+        ← Back
       </button>
       <span className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
         {label}

@@ -84,7 +84,7 @@ function PassCard({ sessionId, entryId, pass, index, locked }: { sessionId: stri
           />
           {Object.keys(tracks).map((track) => (
             <div key={track}>
-              <label className="text-[11px] font-semibold" style={{ color: 'var(--accent)' }}>{track}</label>
+              <label className="text-xs font-semibold" style={{ color: 'var(--accent)' }}>{track}</label>
               <textarea
                 className="w-full rounded-lg px-3 py-1.5 text-sm resize-y min-h-[48px] outline-none"
                 style={textareaStyle}
@@ -96,7 +96,7 @@ function PassCard({ sessionId, entryId, pass, index, locked }: { sessionId: stri
           <div className="flex items-center gap-2">
             <button className="btn-primary text-xs" onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>
             <button className="btn-ghost text-xs" onClick={() => setEditing(false)} disabled={busy}>Cancel</button>
-            {error && <span className="text-xs" style={{ color: '#b91c1c' }}>{error}</span>}
+            {error && <span className="text-xs" style={{ color: 'var(--danger-text)' }}>{error}</span>}
           </div>
         </div>
       ) : (
@@ -115,7 +115,7 @@ function PassCard({ sessionId, entryId, pass, index, locked }: { sessionId: stri
 
       {history.length > 0 && !editing && (
         <div>
-          <button className="text-[11px]" style={{ color: 'var(--text-muted)' }} onClick={() => setShowHistory((v) => !v)}>
+          <button className="text-xs" style={{ color: 'var(--text-muted)' }} onClick={() => setShowHistory((v) => !v)}>
             {showHistory ? '▲' : '▼'} {history.length} earlier version{history.length > 1 ? 's' : ''}
           </button>
           {showHistory && (

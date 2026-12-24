@@ -3,8 +3,10 @@ import type { Session, Entry, TrackReaction } from '../../types'
 import { useSessionStore } from '../../store/sessionStore'
 import { useListeningStore } from '../../store/listeningStore'
 import EntryMeta from '../entry/EntryMeta'
+import Cover from '../ui/Cover'
 import RatingPicker from './RatingPicker'
 import SavedPasses from './SavedPasses'
+import { REACTIONS, reactionConfig } from './reactions'
 
 interface Props {
   session: Session
@@ -12,17 +14,9 @@ interface Props {
   locked: boolean
 }
 
-const REACTIONS: { value: TrackReaction; label: string; color: string; border: string; text: string }[] = [
-  { value: 'loved',  label: 'Loved it', color: '#d1fae5', border: '#10b981', text: '#065f46' },
-  { value: 'mixed',  label: 'Mixed',    color: '#fef3c7', border: '#f59e0b', text: '#92400e' },
-  { value: 'meh',    label: 'Meh',      color: 'var(--bg-elevated)', border: 'var(--border)', text: 'var(--text-muted)' },
-]
-
-function reactionStyle(r: TrackReaction) {
-  return REACTIONS.find((x) => x.value === r)!
-}
-
-function TrackPillNotes({
+// One track = one row: tap a reaction (one tap, no text needed), optionally add
+// a note. Notes open inline so you never lose your place in the list.
+function TrackList({
   tracks,
   trackNotes,
   trackReactions,
@@ -37,93 +31,104 @@ function TrackPillNotes({
   onReaction: (track: string, reaction: TrackReaction | null) => void
   readOnly: boolean
 }) {
-  const [activeTrack, setActiveTrack] = useState<string | null>(null)
+  const [openTrack, setOpenTrack] = useState<string | null>(null)
 
   if (!tracks.length) return null
 
   return (
-    <div className="space-y-2">
-      <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
-        Track notes
-      </p>
-      <div className="flex flex-wrap gap-1.5 mb-2">
+    <div>
+      <h4 className="text-xs font-semibold uppercase tracking-wide mb-2" style={{ color: 'var(--text-muted)' }}>
+        Track by track
+      </h4>
+      <ol className="rounded-lg overflow-hidden" style={{ border: '1px solid var(--border)' }}>
         {tracks.map((track, i) => {
-          const hasNote = !!trackNotes[track]?.trim()
+          const note = trackNotes[track] ?? ''
           const reaction = trackReactions[track]
-          const hasSignal = hasNote || !!reaction
-          const isActive = activeTrack === track
-          const rs = reaction ? reactionStyle(reaction) : null
-
+          const isOpen = openTrack === track
           return (
-            <button
-              key={i}
-              onClick={() => setActiveTrack(isActive ? null : track)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs transition-all"
-              style={{
-                background: isActive
-                  ? 'var(--accent)'
-                  : rs ? rs.color
-                  : hasNote ? 'var(--accent-light)'
-                  : 'var(--bg-elevated)',
-                border: `1px solid ${isActive
-                  ? 'var(--accent)'
-                  : rs ? rs.border
-                  : hasNote ? 'var(--accent)'
-                  : 'var(--border)'}`,
-                color: isActive ? '#fff' : rs ? rs.text : hasNote ? 'var(--accent)' : 'var(--text-secondary)',
-              }}
-              title={track}
+            <li
+              key={`${i}-${track}`}
+              className="px-3 py-2 border-b last:border-b-0"
+              style={{ borderColor: 'var(--border)', background: 'var(--bg)' }}
             >
-              <span style={{ opacity: 0.6 }}>{i + 1}.</span>
-              <span>{track}</span>
-              {hasSignal && !isActive && <span style={{ opacity: 0.7 }}>{hasNote ? '✎' : '●'}</span>}
-            </button>
-          )
-        })}
-      </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs w-5 text-right flex-shrink-0" style={{ color: 'var(--text-muted)' }}>{i + 1}</span>
+                <span className="flex-1 min-w-[8rem] text-sm font-medium">{track}</span>
 
-      {activeTrack && (
-        <div className="space-y-2">
-          <label className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
-            Notes for: <strong>{activeTrack}</strong>
-          </label>
-          <textarea
-            className="w-full rounded-lg px-3 py-2 text-sm resize-y min-h-[72px] outline-none"
-            style={{
-              background: 'var(--bg)',
-              border: '1px solid var(--accent)',
-              color: 'var(--text-primary)',
-            }}
-            placeholder="What stood out about this track?"
-            value={trackNotes[activeTrack] ?? ''}
-            readOnly={readOnly}
-            onChange={(e) => !readOnly && onChange(activeTrack, e.target.value)}
-          />
-          {!readOnly && (
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-xs" style={{ color: 'var(--text-muted)' }}>How did it land?</span>
-              {REACTIONS.map(({ value, label, color, border, text }) => {
-                const current = trackReactions[activeTrack]
-                const isSelected = current === value
-                return (
+                {readOnly ? (
+                  reaction && (
+                    <span
+                      className="text-xs font-medium px-2 py-1 rounded-full"
+                      style={{ background: reactionConfig(reaction).bg, color: reactionConfig(reaction).text }}
+                    >
+                      {reactionConfig(reaction).glyph} {reactionConfig(reaction).label}
+                    </span>
+                  )
+                ) : (
+                  <div className="flex items-center gap-1" role="group" aria-label={`How did ${track} land?`}>
+                    {REACTIONS.map((r) => {
+                      const selected = reaction === r.value
+                      return (
+                        <button
+                          key={r.value}
+                          aria-pressed={selected}
+                          onClick={() => onReaction(track, selected ? null : r.value)}
+                          className="px-2.5 rounded-full text-xs font-medium transition-colors"
+                          style={{
+                            minHeight: 36,
+                            background: selected ? r.bg : 'transparent',
+                            border: `1px solid ${selected ? r.border : 'var(--border)'}`,
+                            color: selected ? r.text : 'var(--text-secondary)',
+                          }}
+                        >
+                          <span aria-hidden>{r.glyph}</span>
+                          <span className="ml-1">{r.label}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+
+                {!readOnly && (
                   <button
-                    key={value}
-                    onClick={() => onReaction(activeTrack, isSelected ? null : value)}
-                    className="px-2.5 py-0.5 rounded-full text-xs font-medium transition-all"
+                    onClick={() => setOpenTrack(isOpen ? null : track)}
+                    aria-expanded={isOpen}
+                    aria-label={`${note.trim() ? 'Edit note' : 'Add note'} for ${track}`}
+                    className="px-2.5 rounded-lg text-xs font-medium"
                     style={{
-                      background: isSelected ? color : 'var(--bg-elevated)',
-                      border: `1px solid ${isSelected ? border : 'var(--border)'}`,
-                      color: isSelected ? text : 'var(--text-muted)',
+                      minHeight: 36,
+                      border: `1px solid ${note.trim() ? 'var(--accent)' : 'var(--border)'}`,
+                      color: note.trim() ? 'var(--accent)' : 'var(--text-secondary)',
+                      background: note.trim() ? 'var(--accent-light)' : 'transparent',
                     }}
                   >
-                    {label}
+                    {note.trim() ? 'Note ✓' : '+ Note'}
                   </button>
-                )
-              })}
-            </div>
-          )}
-        </div>
-      )}
+                )}
+              </div>
+
+              {!isOpen && note.trim() && (
+                <p className="text-xs mt-1 ml-7 truncate" style={{ color: 'var(--text-secondary)' }}>{note}</p>
+              )}
+              {readOnly && note.trim() && (
+                <p className="text-sm mt-1 ml-7" style={{ color: 'var(--text-primary)' }}>{note}</p>
+              )}
+
+              {isOpen && !readOnly && (
+                <textarea
+                  autoFocus
+                  aria-label={`Note for ${track}`}
+                  className="mt-2 ml-7 w-[calc(100%-1.75rem)] rounded-lg px-3 py-2 text-sm resize-y min-h-[72px] outline-none"
+                  style={{ background: 'var(--bg-surface)', border: '1px solid var(--accent)', color: 'var(--text-primary)' }}
+                  placeholder="What stood out about this track?"
+                  value={note}
+                  onChange={(e) => onChange(track, e.target.value)}
+                />
+              )}
+            </li>
+          )
+        })}
+      </ol>
     </div>
   )
 }
@@ -190,34 +195,22 @@ function ListeningHints({ entry }: { entry: Entry }) {
         Listening Hints
       </h3>
 
-      {entry.genre_tags.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {entry.genre_tags.map((tag) => (
-            <span key={tag} className="pill text-[10px]">{tag}</span>
-          ))}
-          {entry.year > 0 && <span className="pill text-[10px]">{entry.year}</span>}
-          {entry.format !== 'Other' && entry.format !== 'LP' && (
-            <span className="pill text-[10px]">{entry.format}</span>
-          )}
-        </div>
-      )}
-
       {entry.about_band && (
         <div>
-          <p className="text-[11px] font-semibold mb-0.5" style={{ color: 'var(--text-secondary)' }}>About the band</p>
+          <p className="text-xs font-semibold mb-0.5" style={{ color: 'var(--text-secondary)' }}>About the band</p>
           <p className="text-xs leading-relaxed" style={{ color: 'var(--text-primary)' }}>{entry.about_band}</p>
         </div>
       )}
       {entry.about_album && (
         <div>
-          <p className="text-[11px] font-semibold mb-0.5" style={{ color: 'var(--text-secondary)' }}>About the album</p>
+          <p className="text-xs font-semibold mb-0.5" style={{ color: 'var(--text-secondary)' }}>About the album</p>
           <p className="text-xs leading-relaxed" style={{ color: 'var(--text-primary)' }}>{entry.about_album}</p>
         </div>
       )}
 
       {entry.fun_facts.length > 0 && (
         <div>
-          <p className="text-[11px] font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>Quick facts</p>
+          <p className="text-xs font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>Quick facts</p>
           <ul className="space-y-1">
             {entry.fun_facts.map((fact, i) => (
               <li key={i} className="text-xs leading-relaxed flex gap-1.5" style={{ color: 'var(--text-primary)' }}>
@@ -229,22 +222,6 @@ function ListeningHints({ entry }: { entry: Entry }) {
         </div>
       )}
 
-      {entry.tracklist.length > 0 && (
-        <div>
-          <p className="text-[11px] font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>Tracklist</p>
-          <div className="flex flex-wrap gap-1">
-            {entry.tracklist.map((track, i) => (
-              <span
-                key={i}
-                className="text-[10px] px-2 py-0.5 rounded-full"
-                style={{ background: 'var(--bg-elevated)', color: 'var(--text-secondary)', border: '1px solid var(--border)' }}
-              >
-                {i + 1}. {track}
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   )
 }
@@ -262,6 +239,7 @@ export default function ListeningView({ session, identity, locked }: Props) {
   } = useListeningStore()
 
   const activeEntry = session.entries.find((e) => e.id === activeEntryId) ?? session.entries[0]
+  const dirtyFields = useListeningStore((s) => (activeEntry ? s.dirty[`${session.id}:${activeEntry.id}`] : undefined))
 
   if (!activeEntry) return null
 
@@ -278,45 +256,57 @@ export default function ListeningView({ session, identity, locked }: Props) {
   const isPicker = activeEntry.selector === identity.userName
 
   const isHydrating = hydrationStatus[session.id] === 'loading'
-  const hasLocalContent =
+  const hasDraft =
     (typeof albumNotes === 'string' && albumNotes.trim().length > 0) ||
-    Object.keys(trackNotes).length > 0 ||
-    savedPasses.length > 0 ||
-    rating > 0 ||
-    !!pickerNote
+    Object.values(trackNotes ?? {}).some((n) => n.trim().length > 0)
+  const hasLocalContent = hasDraft || Object.keys(trackNotes).length > 0 || savedPasses.length > 0 || rating > 0 || !!pickerNote
+  const hasUnsaved = hasDraft || (dirtyFields?.length ?? 0) > 0
 
   async function handleSave() {
     await saveDraft(session.id, activeEntry.id)
   }
 
+  const saveStatus = isSaving
+    ? { text: 'Saving…', tone: 'var(--text-secondary)' }
+    : saveError
+      ? { text: "Couldn't save. Your notes are still on this device.", tone: 'var(--danger-text)' }
+      : hasUnsaved
+        ? { text: 'Not shared with the crew yet', tone: 'var(--warn-text)' }
+        : { text: '✓ All saved', tone: 'var(--success-text)' }
+
   return (
-    <div className="space-y-4">
-      {/* Tabs */}
-      <div className="flex gap-1 overflow-x-auto pb-1 -mx-1 px-1">
+    <div className="space-y-4 pb-24">
+      {/* Album tabs */}
+      <div role="tablist" aria-label="Albums" className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
         {session.entries.map((entry) => {
           const isActive = entry.id === activeEntry.id
           return (
             <button
               key={entry.id}
+              role="tab"
+              aria-selected={isActive}
               onClick={() => setActiveEntry(entry.id)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap flex-shrink-0 transition-colors"
+              className="flex items-center gap-2 pl-1.5 pr-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap flex-shrink-0 transition-colors"
               style={{
                 background: isActive ? 'var(--accent)' : 'var(--bg-surface)',
                 color: isActive ? '#fff' : 'var(--text-secondary)',
                 border: `1px solid ${isActive ? 'var(--accent)' : 'var(--border)'}`,
               }}
             >
-              {entry.badge_emoji} {entry.selector}
+              <Cover src={entry.cover_url} emoji={entry.badge_emoji} alt="" size={32} />
+              <span className="text-left">
+                <span className="block leading-tight">{entry.selector}{entry.selector === identity.userName ? ' (you)' : ''}</span>
+                <span className="block text-xs leading-tight max-w-[140px] truncate" style={{ opacity: 0.8 }}>
+                  {entry.title || 'No pick yet'}
+                </span>
+              </span>
             </button>
           )
         })}
       </div>
 
       {/* Album card */}
-      <div
-        className="rounded-xl p-4 space-y-3"
-        style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}
-      >
+      <div role="tabpanel" className="rounded-xl p-4 space-y-3" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}>
         <EntryMeta entry={activeEntry} />
 
         {activeEntry.external_link && (
@@ -325,8 +315,8 @@ export default function ListeningView({ session, identity, locked }: Props) {
               href={activeEntry.external_link.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm"
-              style={{ background: 'var(--accent-light)', color: 'var(--accent)', border: '1px solid var(--accent)' }}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-medium"
+              style={{ background: 'var(--accent)', color: '#fff' }}
             >
               ▶ {activeEntry.external_link.label}
             </a>
@@ -335,21 +325,13 @@ export default function ListeningView({ session, identity, locked }: Props) {
         )}
       </div>
 
-      {/* Listening Hints */}
       <ListeningHints entry={activeEntry} />
 
-      {/* Notes section */}
-      <div
-        className="rounded-xl p-4 space-y-4"
-        style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}
-      >
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold">Your notes</h3>
-          <RatingPicker
-            value={rating}
-            onChange={(v) => setRating(session.id, activeEntry.id, v)}
-            readOnly={locked}
-          />
+      {/* Notes */}
+      <div className="rounded-xl p-4 space-y-5" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}>
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <h3 className="text-base font-semibold">Your listen</h3>
+          <RatingPicker value={rating} onChange={(v) => setRating(session.id, activeEntry.id, v)} readOnly={locked} />
         </div>
 
         {isHydrating && !hasLocalContent ? (
@@ -357,98 +339,87 @@ export default function ListeningView({ session, identity, locked }: Props) {
             <div
               className="animate-spin rounded-full h-6 w-6 border-2"
               style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }}
+              role="status"
+              aria-label="Loading your notes"
             />
           </div>
         ) : (
-        <>
-        {/* Picker's reason — only shown to the person who picked this album */}
-        {isPicker && (
-          <div
-            className="rounded-lg p-3 space-y-1.5"
-            style={{ background: 'var(--bg)', border: '1px solid var(--accent)', borderStyle: 'dashed' }}
-          >
-            <label className="block text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--accent)' }}>
-              Why did you pick this album?
-            </label>
-            <textarea
-              className="w-full rounded-lg px-3 py-2 text-sm resize-y min-h-[72px] outline-none"
-              style={{
-                background: 'var(--bg-surface)',
-                border: '1px solid var(--border)',
-                color: 'var(--text-primary)',
-                lineHeight: '1.6',
-              }}
-              placeholder="What made you want to bring this one to the group?"
-              value={pickerNote}
-              readOnly={locked}
-              onChange={(e) => !locked && setPickerNote(session.id, activeEntry.id, e.target.value)}
-            />
-            {!locked && (
-              <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                Shown to the group at the start of your album's discussion.
-              </p>
+          <>
+            {isPicker && (
+              <div className="rounded-lg p-3 space-y-1.5" style={{ background: 'var(--bg)', border: '1px dashed var(--accent)' }}>
+                <label htmlFor="picker-note" className="block text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--accent)' }}>
+                  Why did you pick this album?
+                </label>
+                <textarea
+                  id="picker-note"
+                  className="w-full rounded-lg px-3 py-2 text-sm resize-y min-h-[72px] outline-none"
+                  style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', color: 'var(--text-primary)', lineHeight: '1.6' }}
+                  placeholder="What made you want to bring this one to the group?"
+                  value={pickerNote}
+                  readOnly={locked}
+                  onChange={(e) => !locked && setPickerNote(session.id, activeEntry.id, e.target.value)}
+                />
+                {!locked && (
+                  <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                    Shown to the group at the start of your album's discussion.
+                  </p>
+                )}
+              </div>
             )}
-          </div>
-        )}
 
-        <SavedPasses sessionId={session.id} entryId={activeEntry.id} passes={savedPasses} locked={locked} />
+            <TrackList
+              tracks={activeEntry.tracklist}
+              trackNotes={typeof trackNotes === 'object' ? trackNotes : {}}
+              trackReactions={trackReactions}
+              onChange={(track, note) => {
+                const next = { ...(typeof trackNotes === 'object' ? trackNotes : {}), [track]: note }
+                setDraft(session.id, activeEntry.id, 'tracks', next)
+              }}
+              onReaction={(track, reaction) => setTrackReaction(session.id, activeEntry.id, track, reaction)}
+              readOnly={locked}
+            />
 
-        {/* Album-level notes — each Save records one listen */}
-        <div>
-          <label className="block text-xs font-semibold uppercase tracking-wide mb-1.5" style={{ color: 'var(--text-muted)' }}>
-            {savedPasses.length > 0 ? `Notes from listen ${savedPasses.length + 1}` : 'Album notes'}
-          </label>
-          <textarea
-            className="w-full rounded-lg px-3 py-2.5 text-sm resize-y min-h-[200px] outline-none"
-            style={{
-              background: 'var(--bg)',
-              border: '1px solid var(--border)',
-              color: 'var(--text-primary)',
-              lineHeight: '1.6',
-            }}
-            placeholder="Overall impressions, themes, how it made you feel…"
-            value={typeof albumNotes === 'string' ? albumNotes : ''}
-            readOnly={locked}
-            onChange={(e) => !locked && setDraft(session.id, activeEntry.id, 'album', e.target.value)}
-          />
-        </div>
-
-        {/* Per-track notes + reactions */}
-        <TrackPillNotes
-          tracks={activeEntry.tracklist}
-          trackNotes={typeof trackNotes === 'object' ? trackNotes : {}}
-          trackReactions={trackReactions}
-          onChange={(track, note) => {
-            const next = { ...(typeof trackNotes === 'object' ? trackNotes : {}), [track]: note }
-            setDraft(session.id, activeEntry.id, 'tracks', next)
-          }}
-          onReaction={(track, reaction) => setTrackReaction(session.id, activeEntry.id, track, reaction)}
-          readOnly={locked}
-        />
-        </>
-        )}
-
-        {/* Save + history */}
-        {!locked && (
-          <div className="flex items-center justify-between pt-1 gap-3 flex-wrap">
-            <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-              Saving adds these notes as a new listen — listens from your other devices are kept too.
-            </p>
-            <div className="flex items-center gap-2">
-              {saveError && (
-                <span className="text-xs" style={{ color: '#b91c1c' }}>Save failed</span>
-              )}
-              <button
-                className="btn-primary text-sm"
-                onClick={handleSave}
-                disabled={isSaving}
-              >
-                {isSaving ? 'Saving…' : saveError ? 'Retry' : 'Save listen'}
-              </button>
+            <div>
+              <label htmlFor="album-notes" className="block text-xs font-semibold uppercase tracking-wide mb-1.5" style={{ color: 'var(--text-muted)' }}>
+                {savedPasses.length > 0 ? `Overall notes · listen ${savedPasses.length + 1}` : 'Overall notes'}
+              </label>
+              <textarea
+                id="album-notes"
+                className="w-full rounded-lg px-3 py-2.5 text-sm resize-y min-h-[140px] outline-none"
+                style={{ background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text-primary)', lineHeight: '1.6' }}
+                placeholder="Overall impressions, themes, how it made you feel…"
+                value={typeof albumNotes === 'string' ? albumNotes : ''}
+                readOnly={locked}
+                onChange={(e) => !locked && setDraft(session.id, activeEntry.id, 'album', e.target.value)}
+              />
             </div>
-          </div>
+
+            <SavedPasses sessionId={session.id} entryId={activeEntry.id} passes={savedPasses} locked={locked} />
+          </>
         )}
       </div>
+
+      {/* Sticky save bar: status always visible, one clear action */}
+      {!locked && (
+        <div
+          className="fixed bottom-0 inset-x-0 z-30 border-t px-4 py-3"
+          style={{ background: 'var(--bg)', borderColor: 'var(--border)' }}
+        >
+          <div className="max-w-6xl mx-auto flex items-center justify-between gap-3 flex-wrap">
+            <div className="min-w-0">
+              <p role="status" aria-live="polite" className="text-sm font-medium" style={{ color: saveStatus.tone }}>
+                {saveStatus.text}
+              </p>
+              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                Each save records one listen. Listens from your other devices are kept too.
+              </p>
+            </div>
+            <button className="btn-primary tap" onClick={handleSave} disabled={isSaving || !hasUnsaved}>
+              {isSaving ? 'Saving…' : saveError ? 'Retry' : 'Save listen'}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -16,24 +16,28 @@ export default function SelectionView({ session, userName, onSave, isSaving }: P
 
   // Show only this user's entry
   const myEntry = session.entries.find((e) => e.selector === userName)
+  const others = session.entries.filter((e) => e.selector !== userName)
 
   if (!myEntry) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-3 max-w-xl">
         <h2 className="text-lg font-bold">{long}</h2>
         <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-          You ({userName}) don't have a pick slot this month. Check back when the crew has set up the session.
+          There's no pick slot for <strong>{userName}</strong> this month. The slots are {session.entries.map((e) => e.selector).join(', ') || 'not set up yet'}.
+        </p>
+        <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
+          If that looks wrong, the crew names may not match your account. Ask the person who runs the app to check them.
         </p>
       </div>
     )
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 max-w-xl">
       <div>
         <h2 className="text-lg font-bold">{long}</h2>
         <p className="text-sm mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-          Enter your album pick, then look it up to auto-fill genre, tracklist, and fun facts.
+          Pick your album. We'll find it, fill in the details, and let you check before it goes to the crew.
         </p>
       </div>
 
@@ -43,6 +47,12 @@ export default function SelectionView({ session, userName, onSave, isSaving }: P
         onSave={onSave}
         isSaving={isSaving}
       />
+
+      {others.length > 0 && (
+        <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+          {others.map((o) => `${o.selector}: ${o.title.trim() ? 'picked' : 'not yet'}`).join(' · ')}
+        </p>
+      )}
     </div>
   )
 }

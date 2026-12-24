@@ -8,12 +8,30 @@
     --bg-surface: #F0E9DE;
     --bg-elevated: #E7DDD0;
     --text-primary: #1C1814;
-    --text-secondary: #7A6B5E;
-    --text-muted: #A8998B;
+    --text-secondary: #54483E;
+    --text-muted: #736558;   /* ≥4.5:1 on --bg and --bg-surface */
     --border: #DDD0C2;
     --border-subtle: #EAE2D8;
     --accent: #2A5C42;
     --accent-light: #E2EFEA;
+
+    /* Session status — each state has its own hue, never green-vs-green */
+    --status-empty: #736558;
+    --status-picking: #2F5F8F;
+    --status-listening: #A0622A;
+    --status-done: #2A5C42;
+    --status-skipped: #8A8F98;
+
+    /* Semantic feedback */
+    --warn-bg: #FEF3C7;
+    --warn-border: #FCD34D;
+    --warn-text: #7C3A0B;
+    --danger-bg: #FEF2F2;
+    --danger-border: #FECACA;
+    --danger-text: #B91C1C;
+    --success-bg: #D1FAE5;
+    --success-border: #6EE7B7;
+    --success-text: #065F46;
   }
 
   html {
@@ -35,6 +53,17 @@
   textarea:focus {
     outline: 2px solid var(--accent);
     outline-offset: 0;
+  }
+
+  /* Keyboard focus ring for everything interactive */
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  [role='tab']:focus-visible,
+  [role='radio']:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 }
 
@@ -74,9 +103,20 @@
     background: var(--bg-elevated);
   }
 
+  .btn-ghost:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
   .pill {
     @apply inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium;
     background: var(--accent-light);
     color: var(--accent);
+  }
+
+  /* Bigger tap target for phone use while listening */
+  .tap {
+    min-height: 44px;
+    min-width: 44px;
   }
 }

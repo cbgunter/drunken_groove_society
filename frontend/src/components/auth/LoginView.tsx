@@ -11,7 +11,7 @@ function ErrorBanner({ message }: { message: string }) {
   return (
     <div
       className="text-xs px-3 py-2 rounded-lg"
-      style={{ background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca' }}
+      role="alert" style={{ background: 'var(--danger-bg)', color: 'var(--danger-text)', border: '1px solid var(--danger-border)' }}
     >
       {message}
     </div>

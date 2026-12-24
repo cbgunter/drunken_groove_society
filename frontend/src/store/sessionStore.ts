@@ -4,7 +4,7 @@ import type { Session, Entry, EntryFormat } from '../types'
 import { api } from '../api/client'
 import { useCalendarStore } from './calendarStore'
 import { safeBadgeEmoji } from '../utils/emoji'
-import { getMonthStatus } from '../utils/phase'
+import { getMonthStatus, toMonthPicks } from '../utils/phase'
 
 // Normalize a loaded session so bad/out-of-band data degrades gracefully —
 // e.g. a badge_emoji flattened to "??" by a non-UTF-8 write becomes 🎵 again.
@@ -150,7 +150,7 @@ export const useSessionStore = create<SessionState>((set, get) => ({
       // Sync calendar summary so the grid reflects picks loaded from remote
       cal.updateMonthSummary(month, {
         status: getMonthStatus(session),
-        picks: session.entries.map((e) => ({ selector: e.selector, artist: e.artist, title: e.title })),
+        picks: toMonthPicks(session),
         overallRatings: session.overallRatings,
       })
     } catch {

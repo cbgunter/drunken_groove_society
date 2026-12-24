@@ -17,6 +17,7 @@ Monthly album-club app for a 3-person crew. React/Vite/Tailwind/Zustand SPA → 
 - Changing DynamoDB keys, API routes, auth, or store/persistence shape: read `ARCHITECTURE.md`.
 - Lookup pipeline (Spotify → MusicBrainz → Claude): `backend/src/handlers/lookup.ts` and `backend/src/lib/{spotify,musicbrainz,match}.ts`; details in `ARCHITECTURE.md`.
 - Deferred work and known defects: `BACKLOG.md`, `LOW_PRIORITY_DEFECTS.md`.
+- UX and visual contracts (tokens, status colours, screens, states, copy): `DESIGN.md` and `EXPERIENCE.md`. Update them when you change a screen or token.
 - Frontend styling classes (`.surface`, `.btn-primary`, `.btn-ghost`, `.pill`): `frontend/src/index.css`; palette in `frontend/tailwind.config.ts`.
 
 ## Running and verifying
