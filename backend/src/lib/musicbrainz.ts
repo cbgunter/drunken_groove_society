@@ -31,6 +31,8 @@ export interface MusicBrainzAlbumInfo {
   year: number
   format: LookupFormat
   tracklist: string[]
+  // Cover Art Archive front image for the release group (404s if none uploaded)
+  coverUrl: string
 }
 
 interface ArtistCredit {
@@ -214,6 +216,7 @@ export async function lookupAlbumOnMusicBrainz(
       year: parseYear(rg['first-release-date']),
       format: toFormat(rg),
       tracklist: chosen.tracks,
+      coverUrl: `https://coverartarchive.org/release-group/${rg.id}/front-500`,
     }
   } catch (e) {
     console.error('MusicBrainz lookup failed', e)

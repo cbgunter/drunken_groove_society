@@ -7,9 +7,23 @@ import CalendarView from './components/calendar/CalendarView'
 import SessionView from './components/session/SessionView'
 import ArchiveView from './components/archive/ArchiveView'
 import RosterSetup from './components/roster/RosterSetup'
+import Banner from './components/ui/Banner'
 import { DEFAULT_ROSTER } from './utils/roster'
 
 type View = 'calendar' | 'archive' | 'month' | 'roster-setup' | 'roster-edit'
+
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/
+
+// The URL is the source of truth for where you are, so the browser's Back and
+// Forward buttons work: ?month=YYYY-MM → a month, ?view=archive → the archive,
+// anything else → home.
+function readLocation(): { view: 'calendar' | 'archive' | 'month'; month: string | null } {
+  const params = new URLSearchParams(window.location.search)
+  const month = params.get('month')
+  if (month && MONTH_RE.test(month)) return { view: 'month', month }
+  if (params.get('view') === 'archive') return { view: 'archive', month: null }
+  return { view: 'calendar', month: null }
+}
 
 export default function App() {
   const { session, isLoading, error, loadOrCreateForMonth } = useSessionStore()
@@ -21,115 +35,86 @@ export default function App() {
 
   const [view, setView] = useState<View>('calendar')
   const [activeMonth, setActiveMonth] = useState<string | null>(null)
-  const [fromArchive, setFromArchive] = useState(false)
 
   // First run on this device: start from the default crew
   useEffect(() => {
     if (!roster) setRoster(DEFAULT_ROSTER)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Handle URL param on initial load (deep-link to a month)
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    const month = params.get('month')
-    if (month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
-      if (!roster) {
-        // Need roster first before loading a month
-        setView('roster-setup')
-      } else {
-        setActiveMonth(month)
-        setView('month')
-        loadOrCreateForMonth(month, roster)
-      }
-    } else if (!roster) {
+  // Apply whatever the URL says — on first load and on Back/Forward.
+  function applyLocation() {
+    const currentRoster = useCalendarStore.getState().roster
+    const loc = readLocation()
+    window.scrollTo(0, 0)
+    if (!currentRoster) {
       setView('roster-setup')
+      return
     }
+    if (loc.view === 'month' && loc.month) {
+      setActiveMonth(loc.month)
+      setView('month')
+      loadOrCreateForMonth(loc.month, currentRoster)
+    } else {
+      setActiveMonth(null)
+      setView(loc.view)
+    }
+  }
+
+  useEffect(() => {
+    applyLocation()
+    window.addEventListener('popstate', applyLocation)
+    return () => window.removeEventListener('popstate', applyLocation)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  function handleOpenArchive() {
-    setView('archive')
-    setActiveMonth(null)
-    window.history.pushState({}, '', window.location.pathname)
+  function go(url: string) {
+    window.history.pushState({ inApp: true }, '', url)
+    applyLocation()
   }
 
-  function handleSelectMonth(month: string) {
-    setFromArchive(view === 'archive')
-    if (!roster) {
-      setView('roster-setup')
-      return
-    }
-    setActiveMonth(month)
-    setView('month')
-    const url = new URL(window.location.href)
-    url.searchParams.set('month', month)
-    window.history.pushState({}, '', url.toString())
-    loadOrCreateForMonth(month, roster)
-  }
-
-  function handleBackToCalendar() {
-    if (view === 'month' && fromArchive) {
-      handleOpenArchive()
-      return
-    }
-    setView('calendar')
-    setActiveMonth(null)
-    window.history.pushState({}, '', window.location.pathname)
-  }
+  const handleHome = () => go(window.location.pathname)
+  const handleOpenArchive = () => go(`${window.location.pathname}?view=archive`)
+  const handleSelectMonth = (month: string) => go(`${window.location.pathname}?month=${month}`)
 
   function handleRosterDone() {
-    const { roster: newRoster } = useCalendarStore.getState()
-    // If we were deep-linking to a month, continue there
-    const params = new URLSearchParams(window.location.search)
-    const month = params.get('month')
-    if (month && newRoster) {
-      setActiveMonth(month)
-      setView('month')
-      loadOrCreateForMonth(month, newRoster)
-    } else {
-      setView('calendar')
-    }
+    window.history.replaceState({}, '', window.location.href)
+    applyLocation()
   }
 
   // Cognito's `name` claim, the roster names, and Entry.selector all need to
-  // match exactly — see the identity mapping notes in the auth rollout plan.
-  // If they drift, phase detection silently gets stuck; surface it instead.
+  // match exactly. If they drift, phase detection silently gets stuck; surface it.
   const rosterMismatch = roster !== null && !roster.includes(userName)
 
+  const navActive = view === 'calendar' ? 'home' : view === 'archive' ? 'archive' : null
+
   return (
-    <AppShell onHome={handleBackToCalendar} userName={userName} onSignOut={signOut} onArchive={handleOpenArchive}>
+    <AppShell
+      active={navActive}
+      onHome={handleHome}
+      onArchive={handleOpenArchive}
+      userName={userName}
+      onSignOut={signOut}
+    >
       {rosterMismatch && (
-        <div
-          className="mb-4 rounded-lg px-3 py-2 text-sm flex items-center justify-between gap-3 flex-wrap"
-          style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fcd34d' }}
-        >
-          <span>
+        <div className="mb-4">
+          <Banner
+            tone="warn"
+            action={
+              <button className="btn-ghost text-xs flex-shrink-0" onClick={() => setView('roster-edit')}>
+                Edit crew
+              </button>
+            }
+          >
             You're signed in as <strong>{userName}</strong>, but the crew is set to {roster!.join(', ')}.
-          </span>
-          <button className="btn-ghost text-xs flex-shrink-0" onClick={() => setView('roster-edit')}>
-            Edit crew
-          </button>
+          </Banner>
         </div>
       )}
 
-      {/* Views */}
-      {view === 'roster-setup' && (
-        <RosterSetup onDone={handleRosterDone} isEdit={false} />
-      )}
+      {view === 'roster-setup' && <RosterSetup onDone={handleRosterDone} isEdit={false} />}
+      {view === 'roster-edit' && <RosterSetup onDone={() => setView('calendar')} isEdit={true} />}
 
-      {view === 'roster-edit' && (
-        <RosterSetup onDone={() => setView('calendar')} isEdit={true} />
-      )}
+      {view === 'archive' && <ArchiveView onSelectMonth={handleSelectMonth} onBack={handleHome} />}
 
-      {view === 'archive' && (
-        <ArchiveView
-          onSelectMonth={handleSelectMonth}
-          onBack={() => { setFromArchive(false); setView('calendar') }}
-        />
-      )}
-
-      {view === 'calendar' && (
-        <CalendarView onSelectMonth={handleSelectMonth} />
-      )}
+      {view === 'calendar' && <CalendarView onSelectMonth={handleSelectMonth} userName={userName} />}
 
       {view === 'month' && (
         <>
@@ -138,6 +123,8 @@ export default function App() {
               <div
                 className="animate-spin rounded-full h-8 w-8 border-2"
                 style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }}
+                role="status"
+                aria-label="Loading session"
               />
             </div>
           ) : error ? (
@@ -145,16 +132,14 @@ export default function App() {
               <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
                 Couldn't load session: {error}
               </p>
-              <button className="btn-ghost" onClick={handleBackToCalendar}>
-                ← Back to calendar
-              </button>
+              <button className="btn-ghost" onClick={handleHome}>← Back home</button>
             </div>
           ) : session ? (
             <SessionView
               session={session}
               identity={{ userId, userName }}
               month={activeMonth!}
-              onBack={handleBackToCalendar}
+              onBack={() => (window.history.state?.inApp ? window.history.back() : handleHome())}
             />
           ) : null}
         </>

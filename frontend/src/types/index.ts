@@ -19,6 +19,7 @@ export interface Entry {
   fun_facts: string[]
   tracklist: string[]
   external_link?: ExternalLink
+  cover_url?: string     // album art (Spotify, else Cover Art Archive)
 }
 
 export type SessionPhase = 'selection' | 'listening' | 'done'
@@ -94,6 +95,7 @@ export interface LookupResult {
   fun_facts: string[]
   tracklist: string[]
   external_link?: { label: string; url: string }
+  cover_url?: string
 }
 
 export interface SummaryRequest {

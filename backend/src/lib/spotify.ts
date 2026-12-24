@@ -23,6 +23,7 @@ export interface SpotifyAlbumInfo {
   format: LookupFormat
   tracklist: string[]
   spotifyUrl: string
+  coverUrl?: string
 }
 
 export function spotifyConfigured(): boolean {
@@ -91,6 +92,7 @@ interface SpotifyAlbumItem {
   total_tracks: number
   artists: SpotifySimpleArtist[]
   external_urls: { spotify: string }
+  images?: { url: string; width?: number | null }[]
 }
 
 interface SpotifySearchResponse {
@@ -166,6 +168,15 @@ async function findAlbum(artist: string, album: string): Promise<SpotifyAlbumIte
   return ranked[0]?.c ?? null
 }
 
+// Spotify returns ~640/300/64px copies; the 300px one covers the app's largest cover.
+function pickCover(images?: { url: string; width?: number | null }[]): string | undefined {
+  if (!images?.length) return undefined
+  const sized = images
+    .filter((i) => (i.width ?? 0) >= 300)
+    .sort((a, b) => (a.width ?? 0) - (b.width ?? 0))
+  return (sized[0] ?? images[0]).url
+}
+
 function toFormat(album: SpotifyAlbumFull): LookupFormat {
   if (album.album_type === 'compilation') return 'Compilation'
   if (album.album_type === 'single') return album.total_tracks >= 3 ? 'EP' : 'Single'
@@ -206,6 +217,7 @@ export async function lookupAlbumOnSpotify(
       format: toFormat(full),
       tracklist,
       spotifyUrl: full.external_urls?.spotify ?? match.external_urls?.spotify ?? '',
+      coverUrl: pickCover(full.images ?? match.images),
     }
   } catch (e) {
     console.error('Spotify lookup failed', e)

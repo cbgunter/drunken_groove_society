@@ -4,6 +4,8 @@ import { persist } from 'zustand/middleware'
 export type SessionStatus = 'empty' | 'picking' | 'listening' | 'done' | 'skipped'
 
 export interface MonthPick {
+  entryId?: string        // absent on summaries cached before this field existed
+  cover_url?: string
   selector: string
   artist: string
   title: string
