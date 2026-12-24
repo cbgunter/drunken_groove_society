@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Entry } from '../../types'
 import { api } from '../../api/client'
+import { useSessionStore } from '../../store/sessionStore'
 
 interface Props {
   entry: Entry
@@ -153,6 +154,12 @@ export default function PickCard({ entry, onChange, onSave, isSaving }: Props) {
     const updates = pending ?? { artist: artist.trim(), title: album.trim() }
     onChange(updates)
     await onSave()
+    // Best-effort email to the whole crew; the server reads the saved pick back
+    // from DynamoDB, so a failed save simply yields a 404 here. Never block the UI.
+    const sessionId = useSessionStore.getState().session?.id
+    if (sessionId && (updates.title || entry.title)) {
+      api.notifyPick({ sessionId, entryId: entry.id }).catch(() => {})
+    }
   }
 
   return (
