@@ -49,4 +49,6 @@ jobs:
             --parameter-overrides \
               AnthropicApiKey=${{ secrets.ANTHROPIC_API_KEY }} \
               SpotifyClientId=${{ secrets.SPOTIFY_CLIENT_ID }} \
-              SpotifyClientSecret=${{ secrets.SPOTIFY_CLIENT_SECRET }}
+              SpotifyClientSecret=${{ secrets.SPOTIFY_CLIENT_SECRET }} \
+              FromEmail=cbgunter@gmail.com \
+              CrewEmails=cbgunter@gmail.com,doug32674@yahoo.com,michael.ramirez.dev@gmail.com
