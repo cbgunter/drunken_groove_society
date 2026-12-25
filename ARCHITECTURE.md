@@ -78,6 +78,15 @@ Every route requires a valid Cognito ID token (`Authorization: Bearer <token>`),
 | POST | `/send-summary` | SendSummary (SES) |
 | POST | `/notify-pick` | NotifyPick (SES) — emails all `CrewEmails` the looked-up pick + Spotify link; called best-effort by `PickCard.handleConfirm` after the session save. Reads the entry back from DynamoDB; only the entry's `selector` may trigger it |
 
+### Scheduled reminders
+
+`SendReminder` (`backend/src/handlers/sendReminder.ts`) has no API route; EventBridge Scheduler invokes it at 9am `America/New_York`, starting January 2027.
+
+- **1st of the month** (`monthly`): asks all three for their picks and to confirm the meeting (last Friday of the month, 8 PM).
+- **8th of the month** (`followup`): emails only the members with no saved pick. Sends nothing if all picks are in, or the month is skipped or locked.
+
+It maps names to addresses by position, so `CrewEmails` must stay in roster order (Corey, Doug, Mike).
+
 Frontend dev proxy: Vite forwards `/api/*` → `http://localhost:3001` (stripping the `/api` prefix).
 
 ### Infrastructure

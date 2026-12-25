@@ -294,6 +294,41 @@ Resources:
                 - ses:SendRawEmail
               Resource: '*'
 
+  # Scheduled pick reminders: the 1st and the 8th of each month, 9am Eastern.
+  SendReminderFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/
+      Handler: dist/handlers/sendReminder.handler
+      Environment:
+        Variables:
+          FROM_EMAIL: !Ref FromEmail
+          CREW_EMAILS: !Ref CrewEmails
+      Events:
+        Monthly:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: cron(0 9 1 * ? *)
+            ScheduleExpressionTimezone: America/New_York
+            StartDate: '2027-01-01T00:00:00-05:00'
+            Input: '{"kind":"monthly"}'
+        Followup:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: cron(0 9 8 * ? *)
+            ScheduleExpressionTimezone: America/New_York
+            StartDate: '2027-01-01T00:00:00-05:00'
+            Input: '{"kind":"followup"}'
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref SessionsTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - ses:SendEmail
+                - ses:SendRawEmail
+              Resource: '*'
+
   # ── Billing alarm (optional) ───────────────────────────────────────────────
 
   BillingAlertTopic:
