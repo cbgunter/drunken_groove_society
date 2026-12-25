@@ -4,7 +4,7 @@ import { ddb, TABLE } from '../lib/dynamo'
 
 // Invoked by EventBridge Scheduler (see template.yaml), not by the HTTP API,
 // so there is no caller and no withAuth.
-//   monthly  — 1st of the month: ask for picks and meeting availability
+//   monthly  — 1st of the month: ask for picks and give the meeting date
 //   followup — 8th of the month: nudge whoever still has no pick
 
 const ses = new SESClient({ region: 'us-east-1' })
@@ -95,7 +95,6 @@ export const handler = async (event: { kind: 'monthly' | 'followup' }) => {
         link,
         '',
         `This month's meeting is ${meetingDay} at ${MEETING_TIME}.`,
-        'Please reply all to confirm you can make it.',
       ],
     )
     return

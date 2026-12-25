@@ -82,7 +82,7 @@ Every route requires a valid Cognito ID token (`Authorization: Bearer <token>`),
 
 `SendReminder` (`backend/src/handlers/sendReminder.ts`) has no API route; EventBridge Scheduler invokes it at 9am `America/New_York`, starting January 2027.
 
-- **1st of the month** (`monthly`): asks all three for their picks and to confirm the meeting (last Friday of the month, 8 PM).
+- **1st of the month** (`monthly`): asks all three for their picks and gives the meeting date (last Friday of the month, 8 PM).
 - **8th of the month** (`followup`): emails only the members with no saved pick. Sends nothing if all picks are in, or the month is skipped or locked.
 
 It maps names to addresses by position, so `CrewEmails` must stay in roster order (Corey, Doug, Mike).
